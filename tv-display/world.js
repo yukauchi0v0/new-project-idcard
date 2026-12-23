@@ -994,11 +994,94 @@ function absorbTag(tag, x, y) {
   caption(`${tag} → ${TAG_NOTE[tag]}`, x, y - 30, "#" + TAGS[tag].toString(16).padStart(6, "0"));
 }
 
+// ---- 圍觀的小人：每個人有喜歡和討厭的特質，看到選擇會有反應 ------------------------------
+// 喜歡的特質被選到 → 有興趣走進公司；討厭的特質被選到 → 在外面的人無聊離開、已經進去的人生氣走出來
+const OPPOSITE = { 創新: "穩健", 穩健: "創新", 分析: "冒險", 冒險: "分析", 行動: "合作", 合作: "行動" };
+const CROWD_COLORS = [0x7fb2ff, 0xffb347, 0x9cff8a, 0xff7fb0, 0xc9b2ff, 0x7fe0d0, 0xffe066, 0xb0b8c8];
+const PLATE_Y = 0.5, RING_R = [3.3, 3.85];
+function bubbleTex(kind) {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.strokeStyle = "#1d2033"; x.lineWidth = 6;
+  x.beginPath(); x.ellipse(64, 56, 50, 42, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(52, 94); x.lineTo(64, 122); x.lineTo(74, 94); x.fill();
+  x.textAlign = "center"; x.textBaseline = "middle";
+  if (kind === "love") { x.fillStyle = "#e2607e"; x.font = "bold 60px sans-serif"; x.fillText("♥", 64, 60); }
+  else if (kind === "bored") { x.fillStyle = "#6e6d6a"; x.font = "bold 56px sans-serif"; x.fillText("…", 64, 46); }
+  else if (kind === "angry") { x.strokeStyle = "#e5402a"; x.lineWidth = 9; for (const [a, b, c2, d] of [[44, 36, 58, 50], [84, 36, 70, 50], [44, 76, 58, 62], [84, 76, 70, 62]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke(); } }
+  else { x.fillStyle = "#1d2033"; x.font = "bold 60px sans-serif"; x.fillText("?", 64, 58); }
+  return new THREE.CanvasTexture(c);
+}
+const BUBBLES = {}; for (const k of ["love", "bored", "angry", "huh"]) BUBBLES[k] = new THREE.SpriteMaterial({ map: bubbleTex(k), depthTest: false });
+function crowdSpot() { const a = rand(0, Math.PI * 2), r = rand(...RING_R); return new THREE.Vector3(Math.cos(a) * r, PLATE_Y, Math.sin(a) * r); }
+function doorOf(pos) { // 離這個人最近的方塊側面
+  const e = S / 2 + 0.25;
+  return Math.abs(pos.x) > Math.abs(pos.z) ? new THREE.Vector3(Math.sign(pos.x) * e, PLATE_Y, THREE.MathUtils.clamp(pos.z, -1.5, 1.5)) : new THREE.Vector3(THREE.MathUtils.clamp(pos.x, -1.5, 1.5), PLATE_Y, Math.sign(pos.z) * e);
+}
+function addWatcher(fromOutside = false) {
+  if (!sb) return;
+  const like = pick(TAG_ORDER), g = person(pick(CROWD_COLORS)); g.scale.setScalar(0.95);
+  const spot = crowdSpot();
+  const w = { g, like, hate: OPPOSITE[like], state: "watch", path: [], speed: 1.4, bubble: null, bt: 0, ph: rand(0, 6) };
+  if (fromOutside) { g.position.copy(spot.clone().setLength(7.5)).setY(PLATE_Y); w.path = [spot]; w.state = "arrive"; } else g.position.copy(spot);
+  sb.root.add(g); sb.crowd.push(w);
+  return w;
+}
+function sayBubble(w, kind, dur = 1.8) {
+  if (w.bubble) w.g.remove(w.bubble);
+  const sp = new THREE.Sprite(BUBBLES[kind]); sp.scale.set(1.25, 1.25, 1); sp.position.y = 2.25; sp.renderOrder = 10;
+  w.g.add(sp); w.bubble = sp; w.bt = dur;
+}
+function crowdReact(tags) {
+  if (!sb || !sb.crowd) return;
+  let delay = 0;
+  for (const w of sb.crowd) {
+    const later = (fn) => { setTimeout(() => sb && sb.crowd && sb.crowd.includes(w) && fn(), delay); delay += rand(250, 600); };
+    if (w.state === "inside" && tags.includes(w.hate) && Math.random() < 0.85) later(() => { // 進去之後看到討厭的選擇 → 生氣出來走掉
+      w.g.visible = true; w.g.scale.setScalar(0.95); w.g.position.copy(w.door); w.state = "leave"; w.speed = 2.6;
+      w.path = [w.door.clone().setY(0).setLength(8).setY(PLATE_Y)]; sayBubble(w, "angry", 2.6);
+      puff(stage, w.g.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xe5402a, 8);
+    });
+    else if (w.state === "watch" && tags.includes(w.like) && Math.random() < 0.85) later(() => { // 喜歡 → 有興趣走進去
+      w.state = "enter"; w.door = doorOf(w.g.position); w.path = [w.door]; w.speed = 1.6; sayBubble(w, "love", 2);
+    });
+    else if (w.state === "watch" && tags.includes(w.hate) && Math.random() < 0.7) later(() => { // 討厭 → 沒興趣離開
+      w.state = "leave"; w.speed = 1.1; w.path = [w.g.position.clone().setY(0).setLength(8).setY(PLATE_Y)]; sayBubble(w, "bored", 2.2);
+    });
+    else if (w.state === "watch" && Math.random() < 0.3) later(() => sayBubble(w, "huh", 1.4));
+  }
+  // 圍觀的人少了就有新的人走過來看
+  const watching = sb.crowd.filter((w) => w.state === "watch" || w.state === "arrive").length;
+  for (let i = watching; i < 6; i++) setTimeout(() => addWatcher(true), 1800 + i * 500);
+}
+function crowdTick(dt, t) {
+  if (!sb || !sb.crowd) return;
+  for (let i = sb.crowd.length - 1; i >= 0; i--) {
+    const w = sb.crowd[i];
+    if (w.bubble) { w.bt -= dt; if (w.bt <= 0) { w.g.remove(w.bubble); w.bubble = null; } }
+    if (w.path.length) {
+      const tg = w.path[0]; tmp.copy(tg).sub(w.g.position).setY(0);
+      const d = tmp.length(), st = w.speed * dt;
+      if (d <= st) { w.g.position.x = tg.x; w.g.position.z = tg.z; w.path.shift(); }
+      else { tmp.multiplyScalar(st / d); w.g.position.add(tmp); w.g.rotation.y = Math.atan2(tmp.x, tmp.z); }
+      w.g.position.y = PLATE_Y + Math.abs(Math.sin(t * 10 + w.ph)) * 0.06;
+      if (!w.path.length) {
+        if (w.state === "enter") { w.state = "inside"; w.g.visible = false; puff(stage, w.g.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xffffff, 6); }
+        else if (w.state === "leave") { sb.root.remove(w.g); sb.crowd.splice(i, 1); }
+        else if (w.state === "arrive") w.state = "watch";
+      }
+    } else if (w.state === "watch") { // 站著看公司，偶爾左右晃
+      w.g.rotation.y = Math.atan2(-w.g.position.x, -w.g.position.z) + Math.sin(t * 0.8 + w.ph) * 0.25;
+      w.g.position.y = PLATE_Y;
+    }
+    if (w.state === "leave" && Math.hypot(w.g.position.x, w.g.position.z) > 5) w.g.position.y -= dt * 3; // 走下平台
+  }
+}
+
 // ---- 特寫方塊：照遊戲路線一步一步長 -------------------------------------------------
 const MOOD_NAME = { free: "流水", order: "齒輪", hot: "岩漿" };
 const W_SPOT = new THREE.Vector3(-1.45, 0, -1.75), R_HOME = new THREE.Vector3(-1.45, 0, -1.75), R_OUT = new THREE.Vector3(-0.35, 0, -1.75), R_JOB = new THREE.Vector3(2.05, 0, 1.75);
 function stageGemSlots() { const a = []; for (let f = 0; f < 4; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) a.push({ f, r, c, k: Math.random() }); return a.sort((x, y) => x.k - y.k); }
-function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
+function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.crowd = []; for (let i = 0; i < 7; i++) addWatcher(); sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
 function stageGem(tag) {
   const slot = sb.gems.shift(); if (!slot) return;
   const t = -S / 2 + 0.45 + slot.c * ((S - 0.9) / 6), y = BASE + 0.45 + slot.r * 0.6 + rand(-0.08, 0.08);
@@ -1046,6 +1129,7 @@ function stageFlag(flag) {
 }
 function stageChoose(opt, flag) {
   opt.tags.forEach((t, i) => flyTag(t, i, (x, y) => absorbTag(t, x, y)));
+  setTimeout(() => crowdReact(opt.tags), 1500 + opt.tags.length * 450);
   if (flag) setTimeout(() => sb && stageFlag(flag), 1500 + opt.tags.length * 450);
 }
 function stageGrow(step = 0.07) { sb.scale = Math.min(1, sb.scale + step); sb.growTo = sb.scale; puff(stage, new THREE.Vector3(0, TOP_Y + 3, 0), 0xffffff, 10); }
@@ -1308,6 +1392,7 @@ function tick() {
     if (sb) {
       for (const f of sb.an) f(t, dt);
       if (sb.moves) stageMovesTick(dt, t);
+      crowdTick(dt, t);
       if (sb.fill && sb.fill.t < 1) { sb.fill.t = Math.min(1, sb.fill.t + dt * 0.6); sb.fill.g.scale.y = Math.max(0.001, 1 - Math.pow(1 - sb.fill.t, 3)); }
       if (sb.walk && sb.walk.t < 1) { const w = sb.walk; w.t = Math.min(1, w.t + dt * 0.45); w.guy.position.lerpVectors(w.from, w.to, w.t); w.guy.position.y = Math.abs(Math.sin(t * 9)) * 0.08; w.guy.rotation.y = Math.atan2(w.to.x - w.from.x, w.to.z - w.from.z); if (w.t >= 1) { w.guy.visible = false; puff(stage, w.guy.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.8, 0)), 0xffffff, 10); } }
     }

@@ -1,5 +1,10 @@
 // 版本標記：每次改大螢幕就改這行，畫面左下角會顯示，用來確認網址上已經是新版
-const HOST_VERSION = "v5 · 12/23 23:10";
+const HOST_VERSION = "v7 · 12/23 23:50";
+
+// 全自動：電腦不用按任何東西
+// 打開就建立場次、顯示 QR → 玩家用手機加入後倒數幾秒自動開始 → 報告停留一段時間後自動換下一場（新的 QR）
+const AUTO_START_SEC = 5;   // 玩家加入後幾秒開始
+const AUTO_NEXT_SEC = 45;   // 報告停留幾秒後換下一位
 
 // ---- 鍵盤操作：Enter／空白鍵＝畫面上的主要按鈕，Esc＝結束這一輪 ----
 addEventListener("keydown", (e) => {
@@ -64,6 +69,36 @@ addEventListener("DOMContentLoaded", () => {
     }
     compactNarrative();
   }
+  // ---- 全自動流程 ----
+  const note = document.createElement("p"); note.className = "host-auto";
+  let startAt = 0, nextAt = 0, created = false;
+  const usable = (el) => el && !el.disabled; // 按鈕被藏起來了，只看能不能按
+  function auto() {
+    const now = Date.now();
+    // 首頁：直接建立新場次（網址已經帶場次就不動）
+    if (!$("hostHome").hidden && !created && !new URLSearchParams(location.search).get("s") && usable($("hostCreateBtn"))) { created = true; auto.t = now; $("hostCreateBtn").click(); }
+    if (!$("hostHome").hidden && created && usable($("hostCreateBtn")) && now - (auto.t || 0) > 6000) { auto.t = now; $("hostCreateBtn").click(); } // 建立失敗就再試
+    // 等候：玩家加入了就倒數開始
+    if (!$("hostLobby").hidden) {
+      if (usable($("hostStartBtn"))) {
+        if (!startAt) startAt = now + AUTO_START_SEC * 1000;
+        const left = Math.ceil((startAt - now) / 1000);
+        note.textContent = left > 0 ? `玩家已加入，${left} 秒後開始` : "開始！";
+        $("hostLobby").append(note);
+        if (left <= 0) { startAt = 0; $("hostStartBtn").click(); }
+      } else { startAt = 0; note.textContent = "用手機掃 QR code 加入就會開始"; $("hostLobby").append(note); }
+    } else startAt = 0;
+    // 報告：停留一段時間後自動換下一場
+    if (!$("hostEnd").hidden) {
+      if (!nextAt) nextAt = now + AUTO_NEXT_SEC * 1000;
+      const left = Math.ceil((nextAt - now) / 1000);
+      note.textContent = `${left} 秒後換下一位玩家`;
+      $("hostEnd").append(note);
+      if (left <= 0 && usable($("hostAgainBtn"))) { nextAt = 0; $("hostAgainBtn").click(); }
+    } else nextAt = 0;
+  }
+  setInterval(auto, 500);
+
   const mo = new MutationObserver(() => { mo.disconnect(); sync(); watch(); });
   const watch = () => mo.observe($("hostApp"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   sync(); watch();

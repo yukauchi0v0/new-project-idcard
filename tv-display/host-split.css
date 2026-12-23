@@ -148,4 +148,10 @@
   body.has-town #hostHomeEmpty { order: 3; margin-top: auto; font-size: 13px; }
 
   .host-version { position: fixed; left: 10px; bottom: 6px; font: 11px ui-monospace, Menlo, Consolas, monospace; opacity: 0.45; pointer-events: none; z-index: 9; }
+
+  /* 全自動：不用按鈕，只留倒數提示 */
+  body.has-town #hostHome .quiz-actions, body.has-town #hostHome .quiz-sessions, body.has-town #hostHomeEmpty,
+  body.has-town #hostLobby .quiz-actions, body.has-town #hostEnd .quiz-actions { display: none; }
+  body.has-town .host-auto { margin: 2.4vh 0 0; font-size: clamp(18px, 2.2vh, 26px); font-weight: 800; color: var(--blue, #0000ff); }
+  body.has-town #hostEnd .host-auto { margin-top: auto; padding-top: 2vh; font-size: 15px; color: #6e6d6a; font-weight: 600; }
 }

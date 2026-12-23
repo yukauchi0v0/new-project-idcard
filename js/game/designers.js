@@ -6,32 +6,32 @@
 // lookingFor 是寫給觀眾看的一句話，intro 是設計師的自我介紹。
 export const DESIGNERS = [
   {
-    id: "A", name: "林小晴", tag: "創新", strong: ["創新", "冒險"], wants: "合作", direction: "ent",
+    id: "A", name: "八月", tag: "創新", strong: ["創新", "冒險"], wants: "合作", direction: "ent",
     intro: "喜歡把奇怪的點子做成可以玩的東西。",
     lookingFor: "肯聽大家意見、願意一起想點子的老闆"
   },
   {
-    id: "B", name: "陳柏宇", tag: "分析", strong: ["分析", "穩健"], wants: "冒險", direction: "tech",
+    id: "B", name: "無千佳", tag: "分析", strong: ["分析", "穩健"], wants: "冒險", direction: "tech",
     intro: "做事前一定先查資料，表格是我的好朋友。",
     lookingFor: "敢衝、願意嘗試沒人做過的事的老闆"
   },
   {
-    id: "C", name: "王大樂", tag: "行動", strong: ["行動", "冒險"], wants: "分析", direction: "biz",
+    id: "C", name: "七月", tag: "行動", strong: ["行動", "冒險"], wants: "分析", direction: "biz",
     intro: "想到就先做一個出來，邊做邊改。",
     lookingFor: "會先想清楚、幫團隊踩煞車的老闆"
   },
   {
-    id: "D", name: "張可可", tag: "合作", strong: ["合作", "創新"], wants: "行動", direction: "life",
+    id: "D", name: "無百佳", tag: "合作", strong: ["合作", "創新"], wants: "行動", direction: "life",
     intro: "最擅長把不同的人兜在一起做事。",
     lookingFor: "說做就做、不會一直開會的老闆"
   },
   {
-    id: "E", name: "李安穩", tag: "穩健", strong: ["穩健", "行動"], wants: "創新", direction: "mystery",
+    id: "E", name: "孔二檸", tag: "穩健", strong: ["穩健", "行動"], wants: "創新", direction: "mystery",
     intro: "專案交給我，一定準時、不會出包。",
     lookingFor: "腦洞很大、每天都有新點子的老闆"
   },
   {
-    id: "F", name: "吳思妤", tag: "分析", strong: ["分析", "合作"], wants: "行動", direction: "env",
+    id: "F", name: "孔一檸", tag: "分析", strong: ["分析", "合作"], wants: "行動", direction: "env",
     intro: "喜歡整理流程，讓大家做事更順。",
     lookingFor: "行動力強、能把計畫真的推出去的老闆"
   }
