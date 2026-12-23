@@ -17,7 +17,7 @@ import { ACTIVE_ROUTE } from "../js/game/route.js";
 
 // 第一個選擇「公司最重視什麼」→ 決定外型與落腳的區域
 const FOCUS = {
-  tech:      { label: "技術",     shape: "computer", zone: "hill" },
+  tech:      { label: "技術",     shape: "screen",   zone: "hill" },
   adventure: { label: "冒險挑戰", shape: "rocket",   zone: "hill" },
   create:    { label: "創意",     shape: "camera",   zone: "forest" },
   learn:     { label: "學習成長", shape: "books",    zone: "forest" },
@@ -35,7 +35,7 @@ const ZONES = {
   city:   { name: "效率市區", color: 0xf0a23b },
   under:  { name: "地底洞窟", color: 0x8d6be0 }
 };
-const SHAPE_LABEL = { computer: "巨型電腦", rocket: "火箭", camera: "相機", books: "書堆", cup: "咖啡杯", dome: "圓頂屋", arcade: "街機", shop: "店面", tower: "高塔", cottage: "小木屋", studio: "工作室", mushroom: "蘑菇屋" };
+const SHAPE_LABEL = { screen: "螢幕方塊", computer: "巨型電腦", rocket: "火箭", camera: "相機", books: "書堆", cup: "咖啡杯", dome: "圓頂屋", arcade: "街機", shop: "店面", tower: "高塔", cottage: "小木屋", studio: "工作室", mushroom: "蘑菇屋" };
 const ITEMS = { nap: "午睡吊床", bar: "霓虹酒吧", clock: "打卡大鐘", pet: "辦公室貓", plant: "植物花園", gym: "健身角落" };
 const CULTURE = {
   free:  { label: "自由派", mood: "輕鬆", wall: 0xf5a7bd, wall2: 0xffd1b0, roof: 0xd9486f },
@@ -493,24 +493,83 @@ function codeTexture(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 function windowsOn(g, w, d, floors) { for (let f = 0; f < floors; f++) for (const x of [-w * 0.28, w * 0.28]) g.add(box(w * 0.22, 0.5, 0.06, glowWarm, x, 0.9 + f * 1.1, d / 2 + 0.02)); }
-function body(type, floors = 2) {
+// 螢幕方塊的螢幕畫面：跟特寫方塊中間那層一樣（流水／齒輪／岩漿）
+const SCREEN_LOOK = { free: ["#1fa9b8", "#8fe8e2", "#3fd0d8"], order: ["#3d4a66", "#9cc0f2", "#6c84b8"], hot: ["#c2410c", "#ffd36e", "#f0802a"] };
+const screenTexCache = {};
+function screenTex(kind = "free") {
+  if (screenTexCache[kind]) return screenTexCache[kind];
+  const [bg, hi, mid] = SCREEN_LOOK[kind] || SCREEN_LOOK.free;
+  const c = document.createElement("canvas"); c.width = 128; c.height = 96; const x = c.getContext("2d");
+  x.fillStyle = bg; x.fillRect(0, 0, 128, 96);
+  x.fillStyle = mid; x.fillRect(0, 40, 128, 56);
+  x.fillStyle = hi; for (let i = 0; i < 9; i++) x.fillRect((i * 37) % 128, 20 + (i * 23) % 70, 14, 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter;
+  return (screenTexCache[kind] = t);
+}
+function drawTagScreen(c, tag, color, note) {
+  const x = c.getContext("2d"), W = c.width, H = c.height;
+  x.fillStyle = color; x.fillRect(0, 0, W, H);
+  x.fillStyle = "rgba(255,255,255,.95)"; x.strokeStyle = "rgba(255,255,255,.95)"; x.lineWidth = 8; x.lineCap = "round";
+  const cx = 64, cy = 74;
+  if (tag === "創新") { x.beginPath(); x.arc(cx, cy - 8, 26, 0, Math.PI * 2); x.fill(); x.fillRect(cx - 12, cy + 18, 24, 14); for (let a = 0; a < 8; a++) { const r = a * Math.PI / 4; x.beginPath(); x.moveTo(cx + Math.cos(r) * 36, cy - 8 + Math.sin(r) * 36); x.lineTo(cx + Math.cos(r) * 46, cy - 8 + Math.sin(r) * 46); x.stroke(); } }
+  else if (tag === "分析") { [22, 38, 30, 52].forEach((h, i) => x.fillRect(cx - 40 + i * 21, cy + 30 - h, 15, h)); x.beginPath(); x.moveTo(cx - 44, cy + 34); x.lineTo(cx + 44, cy + 34); x.stroke(); }
+  else if (tag === "行動") { x.beginPath(); x.moveTo(cx - 40, cy); x.lineTo(cx + 30, cy); x.stroke(); x.beginPath(); x.moveTo(cx + 12, cy - 22); x.lineTo(cx + 38, cy); x.lineTo(cx + 12, cy + 22); x.stroke(); for (const dy of [-16, 16]) { x.beginPath(); x.moveTo(cx - 44, cy + dy); x.lineTo(cx - 20, cy + dy); x.stroke(); } }
+  else if (tag === "合作") { for (const dx of [-22, 22]) { x.beginPath(); x.arc(cx + dx, cy - 16, 13, 0, Math.PI * 2); x.fill(); x.beginPath(); x.arc(cx + dx, cy + 26, 22, Math.PI, 0); x.fill(); } }
+  else if (tag === "冒險") { x.beginPath(); x.moveTo(cx - 46, cy + 32); x.lineTo(cx - 8, cy - 26); x.lineTo(cx + 12, cy + 4); x.lineTo(cx + 24, cy - 10); x.lineTo(cx + 46, cy + 32); x.closePath(); x.fill(); x.fillRect(cx - 9, cy - 46, 4, 22); x.fillRect(cx - 5, cy - 46, 18, 11); }
+  else if (tag === "穩健") { x.beginPath(); x.moveTo(cx, cy - 36); x.lineTo(cx + 32, cy - 24); x.lineTo(cx + 28, cy + 12); x.quadraticCurveTo(cx + 18, cy + 30, cx, cy + 38); x.quadraticCurveTo(cx - 18, cy + 30, cx - 28, cy + 12); x.lineTo(cx - 32, cy - 24); x.closePath(); x.fill(); }
+  x.fillStyle = "#fff"; x.textAlign = "left"; x.textBaseline = "middle";
+  x.font = "900 44px sans-serif"; x.fillText(tag, 126, 60);
+  x.font = "700 20px sans-serif"; x.fillText(note || "", 126, 108);
+}
+function body(type, floors = 2, k = 1) { // k：螢幕方塊的大小倍率
   const g = new THREE.Group(); const paint = []; const anims = [];
   const P = (geo, x, y, z) => { const m = mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.8 }), x, y, z); paint.push(m); return m; };
-  let w = 3, d = 2.8, top = 3, doorZ = 1.4, doorX = 0;
+  let w = 3, d = 2.8, top = 3, doorZ = 1.4, doorX = 0, flash = null, screenY = 2.2;
   if (type === "cottage") { const h = 1.2 + floors; g.add(P(new THREE.BoxGeometry(w, h, d), 0, h / 2, 0)); windowsOn(g, w, d, floors); top = h; }
   else if (type === "dome") { w = d = 3.6; g.add(P(new THREE.CylinderGeometry(1.8, 1.9, 1, 28), 0, 0.5, 0)); g.add(P(new THREE.SphereGeometry(1.8, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1, 0)); g.add(box(0.6, 0.45, 0.06, glowWarm, 0.9, 1.4, 1.52)); top = 2.8; doorZ = 1.85; }
   else if (type === "tower") { w = d = 2.6; const h = 2.4 + floors; g.add(P(new THREE.CylinderGeometry(1.25, 1.35, h, 20), 0, h / 2, 0)); for (let f = 0; f <= floors; f++) g.add(box(0.5, 0.55, 0.06, glowWarm, 0, 1.4 + f, 1.33)); top = h; doorZ = 1.32; }
   else if (type === "shop") { w = 3.6; d = 2.6; const h = 2.2 + (floors - 1) * 0.9; g.add(P(new THREE.BoxGeometry(w, h, d), 0, h / 2, 0)); g.add(box(2.2, 1.0, 0.06, glowWarm, -0.4, 1.0, d / 2 + 0.02)); top = h; doorZ = d / 2; doorX = 1.1; }
   else if (type === "studio") { w = 3.2; const h = 1.6; g.add(P(new THREE.BoxGeometry(w, h, d), 0, h / 2, 0)); for (let f = 1; f <= floors; f++) g.add(P(new THREE.BoxGeometry(2.4, 1.2, 2.2), f % 2 ? 0.4 : -0.4, h + (f - 1) * 1.2 + 0.6, f % 2 ? -0.2 : 0.2)); g.add(box(2.4, 0.9, 0.06, glowWarm, 0.2, 0.95, d / 2 + 0.02)); top = h + floors * 1.2; }
   else if (type === "mushroom") { w = d = 2.4; const h = 2 + floors * 0.5; g.add(mesh(new THREE.CylinderGeometry(1.0, 1.2, h, 20), mat(0xfff3e0), 0, h / 2, 0)); top = h; doorZ = 1.12; }
+  else if (type === "screen") { // 方方正正、正面一塊大螢幕的公司（島上的縮小版）
+    w = d = 3.4 * k; const h = 3.3 * k;
+    g.add(P(new THREE.BoxGeometry(w, h, d), 0, h / 2, 0));
+    const scrMat = new THREE.MeshBasicMaterial({ map: screenTex("free") });
+    // 島上的縮小版只有正面一塊螢幕；特寫（k<1）四面都有螢幕，鏡頭轉到哪都看得出是螢幕
+    const faces = k < 1 ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [0];
+    for (const ry of faces) {
+      const f = new THREE.Group(); f.rotation.y = ry; g.add(f);
+      f.add(box(2.9 * k, 1.75 * k, 0.1, 0x23262f, 0, 2.15 * k, d / 2 + 0.03));
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * k, 1.45 * k), scrMat); scr.position.set(0, 2.15 * k, d / 2 + 0.09); f.add(scr);
+      f.add(box(0.12 * k, 0.12 * k, 0.04, 0x6fe36f, 1.25 * k, 1.18 * k, d / 2 + 0.09)); // 電源燈
+    }
+    anims.push((t) => { if (scrMat.map) scrMat.map.offset.x = (t * 0.04) % 1; });
+    top = h; doorZ = d / 2; doorX = -0.9 * k;
+    g.add(box(0.8 * k, 1.1 * k, 0.12, 0x6a4a35, doorX, 0.55 * k, doorZ));
+    const screen = { set material(m) { scrMat.map = m.map; scrMat.needsUpdate = true; }, get material() { return scrMat; } };
+    return { group: g, paint, top, w, d, doorZ, doorX, type, anims, screen };
+  } else if (type === "screenCap") { // 特寫時：方塊本身就是螢幕，上面只放一塊頂蓋
+    w = 3.0; d = 2.4;
+    g.add(P(new THREE.BoxGeometry(w, 0.4, d), 0, 0.2, 0));
+    return { group: g, paint, top: 0.4, w, d, doorZ: d / 2, doorX: 0, type, anims };
+  }
   else if (type === "computer") {
     w = 4; d = 2.6;
     g.add(box(3.6, 0.25, 1.1, 0xeceef3, 0, 0.13, 1.2));
     for (let i = 0; i < 10; i++) g.add(box(0.26, 0.08, 0.26, 0xd5d9e2, -1.45 + (i % 5) * 0.72, 0.29, 0.95 + Math.floor(i / 5) * 0.45));
     g.add(P(new THREE.BoxGeometry(1.2, 1.5, 0.9), 0, 0.75, -0.45));
-    g.add(P(new THREE.BoxGeometry(4, 2.7, 0.45), 0, 2.85, -0.45));
+    g.add(box(4, 2.7, 0.45, 0x23262f, 0, 2.85, -0.45)); // 螢幕外殼：黑色邊框，從背面看也知道是電腦
+    g.add(box(0.5, 0.12, 0.05, 0x6fe36f, 1.55, 1.6, -0.21)); // 電源燈
     const tex = codeTexture("computer"); const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.25), new THREE.MeshBasicMaterial({ map: tex }));
     scr.position.set(0, 2.85, -0.21); g.add(scr); anims.push((t) => { tex.offset.y = (t * 0.15) % 1; });
+    // 選擇被吸收時，螢幕跳出那個特質的畫面幾秒
+    const fc = document.createElement("canvas"); fc.width = 256; fc.height = 164; const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace;
+    const flashMat = new THREE.MeshBasicMaterial({ map: ftex, transparent: true, opacity: 0 });
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.25), flashMat); fl.position.set(0, 2.85, -0.2); g.add(fl);
+    let ft = -99;
+    anims.push((t) => { if (ft === -99) return; if (ft < 0) ft = t; const k = t - ft; flashMat.opacity = k < 0.25 ? k / 0.25 : k < 2.4 ? 1 : Math.max(0, 1 - (k - 2.4) / 0.5); });
+    flash = (tag, color, note) => { drawTagScreen(fc, tag, color, note); ftex.needsUpdate = true; ft = -1; };
+    screenY = 2.85;
     top = 4.2; doorZ = 0.02;
   } else if (type === "cup") {
     w = d = 3.4;
@@ -559,7 +618,7 @@ function body(type, floors = 2) {
     top = 2.4; doorZ = 1.1; doorX = -1.1;
   }
   g.add(box(0.8, 1.25, 0.12, 0x6a4a35, doorX, 0.62, doorZ));
-  return { group: g, paint, top, w, d, doorZ, doorX, type, anims };
+  return { group: g, paint, top, w, d, doorZ, doorX, type, anims, flash, screenY };
 }
 function roofFor(b, cu) {
   const g = new THREE.Group(); const R = cu.roof;
@@ -574,6 +633,8 @@ function roofFor(b, cu) {
   else if (b.type === "shop") { for (let i = 0; i < 6; i++) { const a = box(b.w / 6, 0.08, 1.1, i % 2 ? 0xffffff : R, -b.w / 2 + b.w / 12 + i * b.w / 6, 2.0, b.d / 2 + 0.45); a.rotation.x = 0.35; g.add(a); } g.add(box(b.w + 0.2, 0.25, b.d + 0.2, R, 0, b.top + 0.12, 0)); }
   else if (b.type === "studio") { g.add(box(2.6, 0.18, 2.4, R, 0, b.top + 0.09, 0)); g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), mat(0xffffff), 0.6, b.top + 0.3, 0.3)); }
   else if (b.type === "mushroom") { const cap = mesh(new THREE.SphereGeometry(2, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(R), 0, b.top - 0.1, 0); cap.scale.y = 0.75; g.add(cap); }
+  else if (b.type === "screen") { const k = b.w / 3.4; g.add(box(b.w + 0.2, 0.22, b.d + 0.2, R, 0, b.top + 0.11, 0)); g.add(box(0.7 * k, 0.5 * k, 0.7 * k, R, -0.8 * k, b.top + 0.22 + 0.25 * k, -0.6 * k)); g.add(box(0.06, 0.8 * k, 0.06, 0x3b3f55, 1.1 * k, b.top + 0.22 + 0.4 * k, -0.9 * k)); g.add(mesh(new THREE.SphereGeometry(0.12, 10, 8), glowPink, 1.1 * k, b.top + 0.3 + 0.8 * k, -0.9 * k)); }
+  else if (b.type === "screenCap") { g.add(box(b.w + 0.1, 0.12, b.d + 0.1, R, 0, b.top + 0.06, 0)); g.add(box(0.06, 0.8, 0.06, 0x3b3f55, 1.2, b.top + 0.5, -0.9)); g.add(mesh(new THREE.SphereGeometry(0.12, 10, 8), glowPink, 1.2, b.top + 0.92, -0.9)); }
   else if (b.type === "computer") { g.add(box(4.1, 0.3, 0.5, R, 0, 1.55, -0.45)); g.add(box(0.5, 0.5, 0.06, 0xffd86b, 1.6, 3.9, -0.2)); g.add(mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0x2b2d3a), 0, 4.32, -0.4)); }
   else if (b.type === "cup") { put(g, mesh(new THREE.TorusGeometry(1.42, 0.1, 8, 32), mat(R), 0, 2.2, 0)).rotation.x = Math.PI / 2; put(g, mesh(new THREE.TorusGeometry(1.3, 0.1, 8, 32), mat(R), 0, 0.7, 0)).rotation.x = Math.PI / 2; }
   else if (b.type === "books") { put(g, mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), mat(R), -0.6, b.top + 0.15, 0)).rotation.z = Math.PI / 2 - 0.3; }
@@ -699,6 +760,7 @@ function islandBuild(p) {
   if (!plot.cave) clearGround(plot.x, plot.z, 2.9);
   const cu = CULTURE[p.culture];
   const b = body(FOCUS[p.focus].shape, p.floors); b.paint.forEach((m, k) => m.material.color.set(k % 2 ? cu.wall2 : cu.wall));
+  if (b.screen) b.screen.material = new THREE.MeshBasicMaterial({ map: screenTex(p.culture) });
   const acc = accessory(p.item, b);
   g.add(b.group, roofFor(b, cu), acc);
   ANIMS.push(...b.anims, ...acc.userData.anims);
@@ -744,13 +806,12 @@ const clouds = [];
 for (let i = 0; i < 6; i++) {
   const c = new THREE.Group();
   for (let k = 0; k < 4; k++) { const m = mesh(new THREE.SphereGeometry(rand(0.3, 0.5), 14, 10), mat(0xfbd3e0, { roughness: 1 }), k * 0.38 - 0.55, rand(-0.1, 0.15), rand(-0.15, 0.15)); m.castShadow = false; c.add(m); }
-  c.userData = { a: (i / 6) * Math.PI * 2, r: rand(7.5, 9.5), y: rand(10.5, 13), s: rand(0.04, 0.08) }; stage.add(c); clouds.push(c);
+  c.userData = { a: (i / 6) * Math.PI * 2, r: rand(10, 12.5), y: rand(13.5, 15.5), s: rand(0.04, 0.08) }; // 雲放高、放遠一點，不擋到螢幕 stage.add(c); clouds.push(c);
 }
 function buildSoil() {
   const g = new THREE.Group();
   g.add(box(S, SOIL_H - 0.5, S, 0xd9b28a, 0, BASE + (SOIL_H - 0.5) / 2, 0));
   g.add(box(S + 0.02, 0.5, S + 0.02, 0xd9604a, 0, BASE + SOIL_H - 0.25, 0));
-  for (let i = 0; i < 22; i++) { const side = i % 2, t = rand(-S / 2 + 0.3, S / 2 - 0.3), y = i < 10 ? BASE + SOIL_H - 0.25 : rand(BASE + 0.3, BASE + SOIL_H - 0.7); g.add(mesh(new THREE.DodecahedronGeometry(rand(0.12, 0.26), 0), mat(i < 10 ? 0xffffff : 0xb9a48a), side ? S / 2 : t, y, side ? t : S / 2)); }
   g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(1.2, BASE + SOIL_H, S / 2 + 0.01), new THREE.Vector3(1.4, BASE + 1.4, S / 2 + 0.05), new THREE.Vector3(0.6, BASE + 0.6, S / 2 + 0.05)]), 20, 0.12, 8), mat(0x6fbf7a)));
   return g;
 }
@@ -928,39 +989,43 @@ function podium(label = "主管") {
 }
 
 // ---- 六個核心標籤 → 公司外觀的變化（選一次就長一點）------------------------------------
-const TAG_NOTE = { 創新: "點子燈泡更亮了", 分析: "數據圖表長高了", 行動: "屋頂插上衝刺旗", 合作: "多了一位夥伴", 冒險: "冒險氣球升空", 穩健: "地基打得更穩" };
+const TAG_NOTE = { 創新: "點子燈泡亮起來", 分析: "多一台數據螢幕", 行動: "插上衝刺旗", 合作: "多一張辦公桌", 冒險: "火箭準備升空", 穩健: "底座更穩固" };
 const TAG_ORDER = ["創新", "分析", "行動", "合作", "冒險", "穩健"];
 function tagLook(tag, n, b) {
   const g = new THREE.Group(), an = [], c = TAGS[tag];
   if (!n) return { g, an };
-  const top = b.top;
-  if (tag === "創新") {
-    const r = 0.22 + Math.min(n, 5) * 0.05;
-    const bulb = mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff1a8, emissive: 0xffc861, emissiveIntensity: 0.4 + n * 0.35 }), 0, top + 0.75 + r, 0); bulb.castShadow = false;
-    g.add(box(0.16, 0.22, 0.16, 0x9aa3b8, 0, top + 0.6, 0), bulb);
-    an.push((t) => { bulb.position.y = top + 0.75 + r + Math.sin(t * 2) * 0.08; });
-  } else if (tag === "分析") {
-    for (let i = 0; i < Math.min(n, 5); i++) g.add(box(0.22, 0.3 + i * 0.22, 0.22, i % 2 ? 0x7fa3e8 : c, -b.w / 2 + 0.25 + i * 0.3, top + (0.3 + i * 0.22) / 2, b.d / 2 - 0.3));
-  } else if (tag === "行動") {
-    const pole = box(0.06, 1.1 + n * 0.15, 0.06, 0x3b3f55, b.w / 2 - 0.3, top + (1.1 + n * 0.15) / 2, 0); g.add(pole);
-    const fp = new THREE.Group(); fp.position.set(b.w / 2 - 0.3, top + 0.9 + n * 0.15, 0); g.add(fp);
-    const flag = box(0.04, 0.38, 0.7, c, 0, 0, 0.35); fp.add(flag);
+  const top = b.top, isPC = b.type === "computer";
+  const side = isPC ? 1.75 : b.w / 2 + 0.4, front = isPC ? 2.05 : b.d / 2 + 0.7;
+  if (tag === "創新") { // 點子燈泡：越多越大、越亮
+    const r = 0.2 + Math.min(n, 4) * 0.06;
+    const bulb = mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff1a8, emissive: 0xffc861, emissiveIntensity: 0.5 + n * 0.4 }), 0, top + 0.5 + r, isPC ? -0.45 : 0); bulb.castShadow = false;
+    g.add(box(0.18, 0.3, 0.18, 0x9aa3b8, 0, top + 0.15, isPC ? -0.45 : 0), bulb);
+    an.push((t) => { bulb.position.y = top + 0.5 + r + Math.sin(t * 2) * 0.06; });
+  } else if (tag === "分析") { // 旁邊多一台小螢幕，上面的長條圖越長越多
+    const sx = side, sz = isPC ? 0.4 : 0;
+    g.add(box(0.12, 0.5, 0.12, 0x3b3f55, sx, 0.25, sz), box(0.9, 0.7, 0.1, 0x23262f, sx, 0.85, sz));
+    for (let i = 0; i < Math.min(n, 4); i++) { const h = 0.12 + i * 0.1; g.add(box(0.13, h, 0.04, i % 2 ? 0x7fa3e8 : c, sx - 0.28 + i * 0.19, 0.6 + h / 2, sz + 0.07)); }
+  } else if (tag === "行動") { // 螢幕頂端插一面衝刺旗，越多旗桿越高
+    const x = -(isPC ? 1.7 : b.w / 2 - 0.2), z = isPC ? -0.45 : 0, ph = 0.6 + Math.min(n, 4) * 0.25;
+    g.add(box(0.06, ph, 0.06, 0x3b3f55, x, top + ph / 2, z));
+    const fp = new THREE.Group(); fp.position.set(x, top + ph - 0.2, z); g.add(fp); fp.add(box(0.04, 0.34, 0.66, c, 0, 0, 0.33));
     an.push((t) => { fp.rotation.y = Math.sin(t * 6) * 0.35; });
-  } else if (tag === "合作") {
-    for (let i = 0; i < Math.min(n, 6); i++) {
-      const pp = person([0x3fae7c, 0xe2607e, 0xf0a23b, 0x4f78c9, 0x8d6be0, 0xe5704f][i]); pp.scale.setScalar(0.55);
-      pp.position.set(-1.1 + i * 0.45, 0, b.d / 2 + 1.25); pp.rotation.y = rand(-0.4, 0.4); g.add(pp);
-      const ph = rand(0, 6); an.push((t) => { pp.position.y = Math.abs(Math.sin(t * 3 + ph)) * 0.08; });
+  } else if (tag === "合作") { // 多一張辦公桌：公司的位子越來越多
+    for (let i = 0; i < Math.min(n, 4); i++) {
+      const x = -1.25 + i * 0.75;
+      g.add(box(0.6, 0.06, 0.4, 0xc8a27a, x, 0.4, front), box(0.06, 0.4, 0.06, 0x8a6a50, x - 0.25, 0.2, front), box(0.06, 0.4, 0.06, 0x8a6a50, x + 0.25, 0.2, front));
+      g.add(box(0.3, 0.22, 0.04, 0x23262f, x, 0.56, front - 0.1), box(0.26, 0.06, 0.26, c, x, 0.22, front + 0.35));
     }
-  } else if (tag === "冒險") {
-    const h = top + 1.6 + n * 0.35, x = b.w / 2 + 0.2;
-    const ball = mesh(new THREE.SphereGeometry(0.35 + n * 0.04, 16, 12), mat(c), x, h, -0.5); ball.scale.y = 1.15; g.add(ball);
-    g.add(box(0.2, 0.16, 0.2, 0x8a5a3c, x, h - 0.6, -0.5));
-    an.push((t) => { ball.position.y = h + Math.sin(t * 1.5) * 0.15; });
-  } else if (tag === "穩健") {
-    const th = 0.1 + Math.min(n, 5) * 0.08;
-    g.add(box(b.w + 0.7, th, b.d + 0.7, c, 0, th / 2 - 0.02, 0));
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(box(0.22, th + 0.25, 0.22, 0x6a52b8, x * (b.w / 2 + 0.3), (th + 0.25) / 2, z * (b.d / 2 + 0.3)));
+  } else if (tag === "冒險") { // 屋頂停一艘小火箭，越多越大、尾巴冒火
+    const k = 0.6 + Math.min(n, 4) * 0.12, x = isPC ? 1.45 : b.w / 2 - 0.5, z = isPC ? -0.45 : 0;
+    const rk = new THREE.Group(); rk.position.set(x, top, z); rk.scale.setScalar(k); g.add(rk);
+    rk.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.8, 14), mat(0xf4f1ea), 0, 0.55, 0), mesh(new THREE.ConeGeometry(0.22, 0.4, 14), mat(c), 0, 1.15, 0));
+    for (let i = 0; i < 3; i++) { const fin = box(0.04, 0.3, 0.22, c, 0, 0.25, 0.2); const p2 = new THREE.Group(); p2.add(fin); p2.rotation.y = i * Math.PI * 2 / 3; rk.add(p2); }
+    const fire = mesh(new THREE.ConeGeometry(0.14, 0.35, 10), new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff7a1a, emissiveIntensity: 1.2 }), 0, 0.02, 0); fire.rotation.x = Math.PI; fire.castShadow = false; rk.add(fire);
+    an.push(() => { fire.scale.set(1, 0.6 + Math.random() * 0.6, 1); });
+  } else if (tag === "穩健") { // 底下墊一塊石頭底座，越多越厚
+    const th = 0.08 + Math.min(n, 4) * 0.07;
+    g.add(box(b.w + 0.4, th, (isPC ? 3.2 : b.d) + 0.4, 0xb9b4aa, 0, th / 2 - 0.01, isPC ? 0.3 : 0));
   }
   return { g, an };
 }
@@ -970,7 +1035,7 @@ function screenOf(obj, up = 2) { const v = new THREE.Vector3(0, up, 0); obj.loca
 function flyTag(tag, i, onHit) {
   const el = document.createElement("div"); el.className = "tagfly"; el.textContent = tag; el.style.background = "#" + TAGS[tag].toString(16).padStart(6, "0");
   flyLayer.append(el);
-  const [x1, y1] = sb && sb.bw ? screenOf(sb.bw, 2.2) : [innerWidth / 2, innerHeight / 2];
+  const [x1, y1] = sb && sb.bw ? screenOf(sb.bw, sb.b.screenY || 2.2) : [innerWidth / 2, innerHeight / 2];
   const x0 = -60, y0 = innerHeight * (0.55 + i * 0.08), xm = (x0 + x1) / 2, ym = Math.min(y0, y1) - innerHeight * 0.18;
   const a = el.animate([
     { transform: `translate(${x0}px,${y0}px) scale(1)`, opacity: 1 },
@@ -990,7 +1055,8 @@ function absorbTag(tag, x, y) {
   stageGem(tag);
   const old = sb.looks[tag]; if (old) sb.bw.remove(old.g);
   const L = tagLook(tag, sb.counts[tag], sb.b); sb.bw.add(L.g); popIn(L.g, 0.6); sb.an.push(...L.an); sb.looks[tag] = L;
-  puff(stage, sb.bw.localToWorld(new THREE.Vector3(0, sb.b.top + 0.5, 0)), TAGS[tag], 14);
+  puff(stage, sb.bw.localToWorld(new THREE.Vector3(0, sb.b.screenY || sb.b.top, 0)), TAGS[tag], 14);
+  if (sb.b.flash) sb.b.flash(tag, "#" + TAGS[tag].toString(16).padStart(6, "0"), TAG_NOTE[tag]);
   caption(`${tag} → ${TAG_NOTE[tag]}`, x, y - 30, "#" + TAGS[tag].toString(16).padStart(6, "0"));
 }
 
@@ -1092,10 +1158,10 @@ addEventListener("message", (e) => { if (e.data && e.data.type === "town-enter")
 
 // ---- 特寫方塊：照遊戲路線一步一步長 -------------------------------------------------
 const MOOD_NAME = { free: "流水", order: "齒輪", hot: "岩漿" };
-const W_SPOT = new THREE.Vector3(-1.45, 0, -1.75), R_HOME = new THREE.Vector3(-1.45, 0, -1.75), R_OUT = new THREE.Vector3(-0.35, 0, -1.75), R_JOB = new THREE.Vector3(2.05, 0, 1.75);
+const W_SPOT = new THREE.Vector3(-1.75, 0, -1.85), R_HOME = new THREE.Vector3(-1.75, 0, -1.85), R_OUT = new THREE.Vector3(-0.35, 0, -1.75), R_JOB = new THREE.Vector3(2.25, 0, 1.75);
 function stageGemSlots() { const a = []; for (let f = 0; f < 4; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) a.push({ f, r, c, k: Math.random() }); return a.sort((x, y) => x.k - y.k); }
 function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.crowd = []; if (!EMBED_TV) for (let i = 0; i < 7; i++) addWatcher(); sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
-function stageGem(tag) {
+function stageGem(tag) { return; // 土層不再長寶石（太雜）
   const slot = sb.gems.shift(); if (!slot) return;
   const t = -S / 2 + 0.45 + slot.c * ((S - 0.9) / 6), y = BASE + 0.45 + slot.r * 0.6 + rand(-0.08, 0.08);
   const e = S / 2 + 0.05, sg = slot.f < 2 ? 1 : -1, onX = slot.f % 2 === 1;
@@ -1103,14 +1169,25 @@ function stageGem(tag) {
   g.rotation.set(rand(0, 1), rand(0, 1), 0); sb.root.add(g); popIn(g, 0.6);
   puff(stage, g.position.clone(), TAGS[tag], 6);
 }
+function screenBezel() {
+  const g = new THREE.Group(), c = 0x23262f, t = 0.3, e = S / 2 + 0.04;
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(box(t, MID_H + t, t, c, x * e, MID_Y + MID_H / 2, z * e));
+  for (const y of [MID_Y + 0.02, MID_Y + MID_H]) for (const s2 of [-1, 1]) { g.add(box(S + t, t * 0.8, t, c, 0, y, s2 * e)); g.add(box(t, t * 0.8, S + t, c, s2 * e, y, 0)); }
+  for (const [x, z] of [[1, 1], [-1, -1]]) g.add(box(0.16, 0.16, 0.06, 0x6fe36f, x * (S / 2 - 0.5), MID_Y + 0.02, z * (e + 0.16))); // 電源燈
+  popIn(g, 0.6);
+  return g;
+}
 function moveTo(obj, pts, speed = 1.1) { sb.moves.push({ obj, pts: pts.map((p) => p.clone()), speed }); }
 function stageSetup(kind, key) { // key＝組員資料的 id（tech / innovation / heritage …）
   if (kind === "direction") {
     sb.p.direction = key; sb.p.focus = DIRECTION_LOOK[key] || "tech"; sb.p.floors = 2;
-    sb.b = body(FOCUS[sb.p.focus].shape, 2); sb.bw = new THREE.Group(); sb.bw.add(sb.b.group); sb.bw.scale.setScalar(sb.scale); sb.top.add(sb.bw); popIn(sb.bw, 0.9); sb.bw.userData.baseScale = sb.scale; sb.an.push(...sb.b.anims);
+    const shape = FOCUS[sb.p.focus].shape;
+    // 特寫用大電腦，島上縮圖用螢幕方塊
+    sb.b = body(shape === "screen" ? "computer" : shape, 2); sb.bw = new THREE.Group(); sb.bw.add(sb.b.group); sb.bw.scale.setScalar(sb.scale); sb.top.add(sb.bw); popIn(sb.bw, 0.9); sb.bw.userData.baseScale = sb.scale; sb.an.push(...sb.b.anims);
     puff(stage, new THREE.Vector3(0, TOP_Y + 0.5, 0));
   } else if (kind === "idea" && sb.b) {
     sb.p.idea = key; sb.p.culture = PHILOSOPHY_LOOK[key] || "free"; const cu = CULTURE[sb.p.culture];
+    if (sb.b.screen) sb.b.screen.material = { map: screenTex(sb.p.culture) }; // 螢幕裡跟中間那層一樣
     sb.b.paint.forEach((m, k) => tweenColor(m.material, k % 2 ? cu.wall2 : cu.wall));
     const roof = roofFor(sb.b, cu); sb.bw.add(roof); popIn(roof, 0.8);
     const L = MOOD_LAYER[sb.p.culture](); L.g.position.y = MID_Y; L.g.scale.y = 0.001; sb.root.add(L.g); sb.an.push(...L.an);
@@ -1118,7 +1195,7 @@ function stageSetup(kind, key) { // key＝組員資料的 id（tech / innovation
   } else if (kind === "identity") {
     sb.p.identity = key;
     if (key === "heritage") {
-      const w = warehouse(); w.position.copy(W_SPOT); w.scale.setScalar(0.85); sb.top.add(w); popIn(w, 0.8); w.userData.baseScale = 0.85; sb.an.push(w.userData.anim); sb.wh = w;
+      const w = warehouse(); w.position.copy(W_SPOT); w.scale.setScalar(0.72); sb.top.add(w); popIn(w, 0.8); w.userData.baseScale = 0.72; sb.an.push(w.userData.anim); sb.wh = w;
       const r = robot(); r.position.copy(R_HOME); r.rotation.y = Math.PI / 2; r.scale.setScalar(0.85); r.visible = false; sb.top.add(r); sb.an.push(r.userData.anim); sb.robot = r;
     }
   }
@@ -1127,15 +1204,15 @@ function stageFlag(flag) {
   sb.flags[flag] = true;
   if (flag === "penguin") { const p = penguinPile(); p.position.set(-1.9, 0, 1.75); sb.top.add(p); popIn(p, 0.8); sb.an.push(p.userData.anim); }
   if (flag === "machineOn" && sb.robot) { sb.wh.userData.want = 1; sb.robot.visible = true; sb.robot.userData.on = 1; moveTo(sb.robot, [R_OUT], 0.8); }
-  if (flag === "machineHired" && sb.robot) { moveTo(sb.robot, [new THREE.Vector3(2.05, 0, -1.75), R_JOB]); puff(stage, new THREE.Vector3(R_JOB.x, TOP_Y + 1, R_JOB.z), 0xffd86b, 10); }
+  if (flag === "machineHired" && sb.robot) { moveTo(sb.robot, [new THREE.Vector3(2.25, 0, -1.75), R_JOB]); puff(stage, new THREE.Vector3(R_JOB.x, TOP_Y + 1, R_JOB.z), 0xffd86b, 10); }
   if (flag === "machineBoss" && sb.robot) {
     const pd = podium(); pd.position.copy(R_JOB); sb.top.add(pd); popIn(pd, 0.7);
     sb.robot.position.y = 0.33; sb.robot.userData.tie.visible = true; sb.robot.userData.boss = 1; sb.robot.rotation.y = 0.5;
     puff(stage, new THREE.Vector3(R_JOB.x, TOP_Y + 1.6, R_JOB.z), 0xffd86b, 16);
   }
-  if (flag === "machineAuto" && sb.robot) { moveTo(sb.robot, [new THREE.Vector3(2.05, 0, -1.75), new THREE.Vector3(2.05, 0, -0.2)]); sb.robot.userData.auto = 1; puff(stage, new THREE.Vector3(2.05, TOP_Y + 1, -0.2), 0x7fe0ff, 12); }
+  if (flag === "machineAuto" && sb.robot) { moveTo(sb.robot, [new THREE.Vector3(2.25, 0, -1.75), new THREE.Vector3(2.25, 0, -0.2)]); sb.robot.userData.auto = 1; puff(stage, new THREE.Vector3(2.25, TOP_Y + 1, -0.2), 0x7fe0ff, 12); }
   if (flag === "machineDept" && sb.robot) {
-    const pd = podium("自動化部門"); const at = sb.flags.machineAuto ? new THREE.Vector3(2.05, 0, -0.2) : R_JOB;
+    const pd = podium("自動化部門"); const at = sb.flags.machineAuto ? new THREE.Vector3(2.25, 0, -0.2) : R_JOB;
     pd.position.copy(at); sb.top.add(pd); popIn(pd, 0.7); sb.robot.position.set(at.x, 0.33, at.z); sb.robot.rotation.y = 0.5;
     puff(stage, new THREE.Vector3(at.x, TOP_Y + 1.6, at.z), 0x7fe0ff, 16);
   }
