@@ -7,7 +7,7 @@
 .host-town { display: none; }
 
 @media (min-width: 1000px) {
-  body.quiz--host.has-town { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  body.quiz--host.has-town { display: grid; grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); transition: grid-template-columns 0.8s cubic-bezier(.2,.9,.3,1); grid-template-rows: auto minmax(0, 1fr); height: 100vh; overflow: hidden; }
   body.has-town > .host-town { grid-column: 2; grid-row: 2; display: block; width: 100%; height: 100%; border: 0; border-left: 2px solid #0a0a0a; background: #9fd6f7; }
 
   body.has-town > .quiz-shell {
@@ -42,7 +42,7 @@
   body.has-town #hostJoinUrl,
   body.has-town .quiz-label:has(+ #hostJoinUrl) { display: none; }
   body.has-town .quiz-panel__heading { font-size: clamp(24px, 3vh, 34px); margin-bottom: 1.6vh; }
-  body.has-town .quiz-join { align-items: center; }
+  body.has-town .quiz-join { grid-template-columns: 1fr; justify-items: start; gap: 2vh; }
   body.has-town .quiz-qr { width: min(34vh, 340px); height: min(34vh, 340px); flex: none; }
   body.has-town .quiz-code--big { font-size: clamp(28px, 3.8vh, 46px); white-space: nowrap; }
 
@@ -56,7 +56,7 @@
   body.has-town .quiz-question { font-size: clamp(34px, 4.6vh, 54px); line-height: 1.2; letter-spacing: 0; margin: 0 0 2vh; }
   body.has-town .game-narrative {
     margin: 0 0 2.2vh; padding: 0 0 0 16px; border-left-width: 5px;
-    font-size: clamp(20px, 2.35vh, 27px); line-height: 1.6; letter-spacing: 0;
+    font-size: clamp(22px, 2.8vh, 32px); line-height: 1.55; letter-spacing: 0;
   }
   body.has-town .game-identity { box-shadow: none; padding: 2vh 22px; margin-bottom: 2vh; }
   body.has-town .game-identity__name { font-size: clamp(30px, 4vh, 46px); }
@@ -67,8 +67,8 @@
 
   /* 選項：緊湊、對比清楚；沒開放的選項只留名稱，淡淡的 */
   body.has-town .quiz-options { gap: 12px; margin: 0; }
-  body.has-town #hostStage { justify-content: center; padding-bottom: 4vh; }
-  body.has-town .quiz-option { padding: 14px 18px; gap: 14px; box-shadow: none; font-size: clamp(19px, 2.2vh, 25px); line-height: 1.3; }
+  body.has-town #hostStage { justify-content: flex-start; padding-bottom: 2vh; }
+  body.has-town .quiz-option { padding: 16px 20px; gap: 14px; box-shadow: none; font-size: clamp(20px, 2.6vh, 29px); line-height: 1.3; }
   body.has-town .quiz-option__letter { width: 34px; height: 34px; font-size: 15px; }
   body.has-town .quiz-option__hint { font-size: 0.78em; color: #4a4946; font-weight: 500; }
   body.has-town .quiz-option.is-dimmed { opacity: 0.32; background: transparent; padding-top: 10px; padding-bottom: 10px; }
@@ -109,21 +109,24 @@
   body.has-town .game-report__line { margin-bottom: 6px; line-height: 1.6; }
   body.has-town #hostEnd .quiz-actions { margin-top: auto; padding-top: 2vh; }
 
+  /* 開始玩之後：左邊互動為主（比較寬），右邊看公司反應 */
+  body.quiz--host.has-town.in-play { grid-template-columns: minmax(0, 57fr) minmax(0, 43fr); }
+
   /* ---- 橫幅：跨左右兩邊，只在進行中出現 ---- */
   .host-banner { display: none; }
   body.has-town.in-stage .host-banner {
-    grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 28px;
-    padding: 18px clamp(28px, 3vw, 56px); background: #0a0a0a; color: #fff;
+    grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 32px;
+    padding: 16px clamp(28px, 3vw, 56px); background: #f4f3ef; color: #0a0a0a; border-bottom: 2px solid #0a0a0a;
   }
-  .hb-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; position: relative; }
-  .hb-dots li { width: 16px; height: 16px; border: 2px solid #fff; opacity: 0.45; }
-  .hb-dots li.done { background: #fff; opacity: 0.75; }
+  .hb-dots { order: 2; display: flex; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; position: relative; }
+  .hb-dots li { width: 16px; height: 16px; border: 2px solid #0a0a0a; opacity: 0.3; }
+  .hb-dots li.done { background: #0a0a0a; opacity: 0.55; }
   .hb-dots li.now { background: var(--blue, #0000ff); border-color: var(--blue, #0000ff); opacity: 1; transform: scale(1.25); }
-  .hb-dots::after { content: attr(data-label); position: absolute; left: 0; top: 24px; font: 12px var(--quiz-mono, monospace); opacity: 0.7; }
-  .hb-main { min-width: 0; }
-  .hb-kicker { margin: 0 0 2px; font-size: 14px; opacity: 0.7; letter-spacing: 0.04em; }
+  .hb-dots::after { content: attr(data-label); position: absolute; right: 0; top: 24px; font: 12px var(--quiz-mono, monospace); opacity: 0.7; }
+  .hb-main { order: 1; min-width: 0; }
+  .hb-kicker { margin: 0 0 2px; font-size: 14px; color: #6e6d6a; letter-spacing: 0.04em; }
   .hb-title { margin: 0; font-size: clamp(28px, 3.6vh, 44px); font-weight: 900; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hb-boss { margin: 0; font-size: 18px; font-weight: 700; opacity: 0.85; white-space: nowrap; }
+  .hb-boss { order: 3; margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; padding-left: 24px; border-left: 2px solid #0a0a0a; }
   /* 左邊不再重複：步數、標題都在橫幅上 */
   body.has-town.in-stage .game-stage__top,
   body.has-town.in-stage #stageHeading { display: none; }

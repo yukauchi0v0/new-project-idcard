@@ -1,5 +1,5 @@
 // 版本標記：每次改大螢幕就改這行，畫面左下角會顯示，用來確認網址上已經是新版
-const HOST_VERSION = "v4 · 12/23 23:00";
+const HOST_VERSION = "v5 · 12/23 23:10";
 
 // ---- 鍵盤操作：Enter／空白鍵＝畫面上的主要按鈕，Esc＝結束這一輪 ----
 addEventListener("keydown", (e) => {
@@ -33,13 +33,22 @@ addEventListener("DOMContentLoaded", () => {
   function compactNarrative() {
     const n = $("hostNarrative");
     if (!n || !n.firstChild || n.firstChild.nodeType !== 3 || !/\n/.test(n.textContent)) return;
-    const lines = n.textContent.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    let lines = n.textContent.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    // 「…要求：」後面接好幾行短短的條列 → 用頓號接在同一行
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const items = [];
+      if (/[：:]$/.test(lines[i])) while (i + 1 < lines.length && lines[i + 1].length <= 18 && /。$/.test(lines[i + 1]) && !/[：:「]/.test(lines[i + 1])) items.push(lines[++i].replace(/。$/, ""));
+      out.push(items.length > 1 ? lines[i - items.length] + items.join("、") + "。" : items.length ? lines[i - 1] + items[0] + "。" : lines[i]);
+    }
+    lines = out;
     n.replaceChildren(...lines.map((s) => { const p = document.createElement("span"); p.className = "nl"; p.textContent = s; return p; }));
   }
 
   function sync() {
     const inStage = !$("hostStage").hidden;
     document.body.classList.toggle("in-stage", inStage);
+    document.body.classList.toggle("in-play", inStage || !$("hostEnd").hidden);
     if (!inStage) return;
     const meta = $("hostQuestionMeta").textContent || "";
     const m = meta.match(/第\s*(\d+)\s*／\s*(\d+)\s*步/);

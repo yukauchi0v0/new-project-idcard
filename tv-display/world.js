@@ -1302,7 +1302,7 @@ function tick() {
     w.g.position.y = 0.07 + Math.abs(Math.sin(t * 9 + w.speed)) * 0.12;
   }
   if (view === "stage") {
-    const asp = innerWidth / innerHeight, a = t * 0.16, R = asp < 1 ? 31 : asp < 1.5 ? 30 : 26;
+    const asp = innerWidth / innerHeight, a = t * 0.16, R = EMBED_TV ? (asp < 1 ? 26 : 23) : asp < 1 ? 31 : asp < 1.5 ? 30 : 26;
     stageCam.position.set(Math.cos(a + 0.8) * R, 15, Math.sin(a + 0.8) * R); stageCam.lookAt(0, 5.2, 0);
     clouds.forEach((c) => { const u = c.userData; u.a += dt * u.s; c.position.set(Math.cos(u.a) * u.r, u.y + Math.sin(t + u.a) * 0.3, Math.sin(u.a) * u.r); });
     if (sb) {
