@@ -7,11 +7,12 @@
 .host-town { display: none; }
 
 @media (min-width: 1000px) {
-  body.quiz--host.has-town { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 100vh; overflow: hidden; }
-  body.has-town > .host-town { display: block; width: 100%; height: 100vh; border: 0; border-left: 2px solid #0a0a0a; background: #9fd6f7; }
+  body.quiz--host.has-town { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  body.has-town > .host-town { grid-column: 2; grid-row: 2; display: block; width: 100%; height: 100%; border: 0; border-left: 2px solid #0a0a0a; background: #9fd6f7; }
 
   body.has-town > .quiz-shell {
-    width: auto; margin: 0; height: 100vh; overflow-y: auto; scrollbar-width: none;
+    grid-column: 1; grid-row: 2; min-height: 0;
+    width: auto; margin: 0; height: 100%; overflow-y: auto; scrollbar-width: none;
     padding: clamp(28px, 3.4vh, 48px) clamp(28px, 3vw, 56px);
     display: flex; flex-direction: column;
   }
@@ -42,8 +43,8 @@
   body.has-town .quiz-label:has(+ #hostJoinUrl) { display: none; }
   body.has-town .quiz-panel__heading { font-size: clamp(24px, 3vh, 34px); margin-bottom: 1.6vh; }
   body.has-town .quiz-join { align-items: center; }
-  body.has-town .quiz-qr { width: min(36vh, 360px); height: min(36vh, 360px); }
-  body.has-town .quiz-code--big { font-size: clamp(36px, 5vh, 60px); }
+  body.has-town .quiz-qr { width: min(34vh, 340px); height: min(34vh, 340px); flex: none; }
+  body.has-town .quiz-code--big { font-size: clamp(28px, 3.8vh, 46px); white-space: nowrap; }
 
   /* ---- 進行中：題目、故事、選項，一個畫面看完 ---- */
   body.has-town .game-stepper,
@@ -100,10 +101,48 @@
   body.has-town .game-report__mutual dt { font-size: 13px; color: var(--blue, #0000ff); font-weight: 700; }
   body.has-town .game-report__mutual dd { text-align: left; }
   body.has-town .game-report__reason { font-weight: 700; }
-  body.has-town .game-report__mutual dd { font-weight: 600; line-height: 1.6; }
+  body.has-town .game-report__mutual dd { font-weight: 600; line-height: 1.6; font-size: 17px; }
+  body.has-town .game-report__match .game-report__line { font-size: 16px; }
   body.has-town .game-report__events { display: none; }
   body.has-town .game-report__subheading { margin-bottom: 8px; font-size: 18px; }
   body.has-town .game-tag { margin-bottom: 4px; }
   body.has-town .game-report__line { margin-bottom: 6px; line-height: 1.6; }
   body.has-town #hostEnd .quiz-actions { margin-top: auto; padding-top: 2vh; }
+
+  /* ---- 橫幅：跨左右兩邊，只在進行中出現 ---- */
+  .host-banner { display: none; }
+  body.has-town.in-stage .host-banner {
+    grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 28px;
+    padding: 18px clamp(28px, 3vw, 56px); background: #0a0a0a; color: #fff;
+  }
+  .hb-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; position: relative; }
+  .hb-dots li { width: 16px; height: 16px; border: 2px solid #fff; opacity: 0.45; }
+  .hb-dots li.done { background: #fff; opacity: 0.75; }
+  .hb-dots li.now { background: var(--blue, #0000ff); border-color: var(--blue, #0000ff); opacity: 1; transform: scale(1.25); }
+  .hb-dots::after { content: attr(data-label); position: absolute; left: 0; top: 24px; font: 12px var(--quiz-mono, monospace); opacity: 0.7; }
+  .hb-main { min-width: 0; }
+  .hb-kicker { margin: 0 0 2px; font-size: 14px; opacity: 0.7; letter-spacing: 0.04em; }
+  .hb-title { margin: 0; font-size: clamp(28px, 3.6vh, 44px); font-weight: 900; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hb-boss { margin: 0; font-size: 18px; font-weight: 700; opacity: 0.85; white-space: nowrap; }
+  /* 左邊不再重複：步數、標題都在橫幅上 */
+  body.has-town.in-stage .game-stage__top,
+  body.has-town.in-stage #stageHeading { display: none; }
+  /* 故事：一句一行，沒有空行 */
+  body.has-town .game-narrative .nl { display: block; margin: 0 0 0.35em; }
+  body.has-town .game-narrative { white-space: normal; }
+  body.has-town .game-narrative .nl:last-child { margin-bottom: 0; }
+
+  /* ---- 首頁：開始按鈕最大、最先看到；舊場次縮成下面的小方塊 ---- */
+  body.has-town #hostHome > .quiz-panel__heading,
+  body.has-town #hostHint { display: none; }
+  body.has-town #hostHome .quiz-actions { order: -1; margin: 3vh 0 0; }
+  body.has-town #hostCreateBtn { font-size: clamp(26px, 3.4vh, 40px); padding: 22px 40px; }
+  body.has-town #hostCreateBtn::after { font-size: 16px; }
+  body.has-town #hostHome .quiz-sessions { order: 2; margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  body.has-town #hostHome .quiz-sessions::before { content: "之前的場次"; flex-basis: 100%; font-size: 13px; color: #6e6d6a; }
+  body.has-town .quiz-session-item { width: auto; padding: 6px 10px; font-size: 13px; box-shadow: none; min-height: 0; }
+  body.has-town .quiz-session-item span:first-child { display: none; }
+  body.has-town #hostHomeEmpty { order: 3; margin-top: auto; font-size: 13px; }
+
+  .host-version { position: fixed; left: 10px; bottom: 6px; font: 11px ui-monospace, Menlo, Consolas, monospace; opacity: 0.45; pointer-events: none; z-index: 9; }
 }

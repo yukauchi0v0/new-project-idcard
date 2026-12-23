@@ -716,6 +716,7 @@ function islandBuild(p) {
     }
   }
   if (f.penguin) { const pp = penguinPile(); pp.position.set(-(b.w / 2 + 0.9), 0, b.doorZ + 2.0); pp.scale.setScalar(0.8); g.add(pp); ANIMS.push(pp.userData.anim); }
+  if (p.tagCounts) for (const t of TAG_ORDER) { const L = tagLook(t, p.tagCounts[t] || 0, b); g.add(L.g); ANIMS.push(...L.an); }
   const sc = plot.scale || 1.2; g.scale.setScalar(sc); g.userData.baseScale = sc;
   world.add(g);
   const lastRise = rising[rising.length - 1];
@@ -926,11 +927,78 @@ function podium(label = "主管") {
   return g;
 }
 
+// ---- 六個核心標籤 → 公司外觀的變化（選一次就長一點）------------------------------------
+const TAG_NOTE = { 創新: "點子燈泡更亮了", 分析: "數據圖表長高了", 行動: "屋頂插上衝刺旗", 合作: "多了一位夥伴", 冒險: "冒險氣球升空", 穩健: "地基打得更穩" };
+const TAG_ORDER = ["創新", "分析", "行動", "合作", "冒險", "穩健"];
+function tagLook(tag, n, b) {
+  const g = new THREE.Group(), an = [], c = TAGS[tag];
+  if (!n) return { g, an };
+  const top = b.top;
+  if (tag === "創新") {
+    const r = 0.22 + Math.min(n, 5) * 0.05;
+    const bulb = mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff1a8, emissive: 0xffc861, emissiveIntensity: 0.4 + n * 0.35 }), 0, top + 0.75 + r, 0); bulb.castShadow = false;
+    g.add(box(0.16, 0.22, 0.16, 0x9aa3b8, 0, top + 0.6, 0), bulb);
+    an.push((t) => { bulb.position.y = top + 0.75 + r + Math.sin(t * 2) * 0.08; });
+  } else if (tag === "分析") {
+    for (let i = 0; i < Math.min(n, 5); i++) g.add(box(0.22, 0.3 + i * 0.22, 0.22, i % 2 ? 0x7fa3e8 : c, -b.w / 2 + 0.25 + i * 0.3, top + (0.3 + i * 0.22) / 2, b.d / 2 - 0.3));
+  } else if (tag === "行動") {
+    const pole = box(0.06, 1.1 + n * 0.15, 0.06, 0x3b3f55, b.w / 2 - 0.3, top + (1.1 + n * 0.15) / 2, 0); g.add(pole);
+    const fp = new THREE.Group(); fp.position.set(b.w / 2 - 0.3, top + 0.9 + n * 0.15, 0); g.add(fp);
+    const flag = box(0.04, 0.38, 0.7, c, 0, 0, 0.35); fp.add(flag);
+    an.push((t) => { fp.rotation.y = Math.sin(t * 6) * 0.35; });
+  } else if (tag === "合作") {
+    for (let i = 0; i < Math.min(n, 6); i++) {
+      const pp = person([0x3fae7c, 0xe2607e, 0xf0a23b, 0x4f78c9, 0x8d6be0, 0xe5704f][i]); pp.scale.setScalar(0.55);
+      pp.position.set(-1.1 + i * 0.45, 0, b.d / 2 + 1.25); pp.rotation.y = rand(-0.4, 0.4); g.add(pp);
+      const ph = rand(0, 6); an.push((t) => { pp.position.y = Math.abs(Math.sin(t * 3 + ph)) * 0.08; });
+    }
+  } else if (tag === "冒險") {
+    const h = top + 1.6 + n * 0.35, x = b.w / 2 + 0.2;
+    const ball = mesh(new THREE.SphereGeometry(0.35 + n * 0.04, 16, 12), mat(c), x, h, -0.5); ball.scale.y = 1.15; g.add(ball);
+    g.add(box(0.2, 0.16, 0.2, 0x8a5a3c, x, h - 0.6, -0.5));
+    an.push((t) => { ball.position.y = h + Math.sin(t * 1.5) * 0.15; });
+  } else if (tag === "穩健") {
+    const th = 0.1 + Math.min(n, 5) * 0.08;
+    g.add(box(b.w + 0.7, th, b.d + 0.7, c, 0, th / 2 - 0.02, 0));
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(box(0.22, th + 0.25, 0.22, 0x6a52b8, x * (b.w / 2 + 0.3), (th + 0.25) / 2, z * (b.d / 2 + 0.3)));
+  }
+  return { g, an };
+}
+// 選項上的標籤變成小方塊，從左邊飛進來、被公司吸收，外觀跟著變
+const flyLayer = document.createElement("div"); flyLayer.className = "flylayer"; document.body.append(flyLayer);
+function screenOf(obj, up = 2) { const v = new THREE.Vector3(0, up, 0); obj.localToWorld(v); v.project(stageCam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+function flyTag(tag, i, onHit) {
+  const el = document.createElement("div"); el.className = "tagfly"; el.textContent = tag; el.style.background = "#" + TAGS[tag].toString(16).padStart(6, "0");
+  flyLayer.append(el);
+  const [x1, y1] = sb && sb.bw ? screenOf(sb.bw, 2.2) : [innerWidth / 2, innerHeight / 2];
+  const x0 = -60, y0 = innerHeight * (0.55 + i * 0.08), xm = (x0 + x1) / 2, ym = Math.min(y0, y1) - innerHeight * 0.18;
+  const a = el.animate([
+    { transform: `translate(${x0}px,${y0}px) scale(1)`, opacity: 1 },
+    { transform: `translate(${xm}px,${ym}px) scale(1.25)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${x1}px,${y1}px) scale(0.2)`, opacity: 0.3 }
+  ], { duration: 1300, delay: i * 450, easing: "cubic-bezier(.45,0,.55,1)", fill: "forwards" });
+  a.onfinish = () => { el.remove(); onHit(x1, y1); };
+}
+function caption(text, x, y, color) {
+  const el = document.createElement("div"); el.className = "tagcap"; el.textContent = text; el.style.borderColor = color;
+  el.style.left = x + "px"; el.style.top = y + "px"; flyLayer.append(el);
+  el.animate([{ transform: "translate(-50%,0)", opacity: 0 }, { transform: "translate(-50%,-24px)", opacity: 1, offset: 0.2 }, { transform: "translate(-50%,-60px)", opacity: 0 }], { duration: 2600, easing: "ease-out" }).onfinish = () => el.remove();
+}
+function absorbTag(tag, x, y) {
+  if (!sb || !sb.bw) return;
+  sb.counts[tag] = (sb.counts[tag] || 0) + 1;
+  stageGem(tag);
+  const old = sb.looks[tag]; if (old) sb.bw.remove(old.g);
+  const L = tagLook(tag, sb.counts[tag], sb.b); sb.bw.add(L.g); popIn(L.g, 0.6); sb.an.push(...L.an); sb.looks[tag] = L;
+  puff(stage, sb.bw.localToWorld(new THREE.Vector3(0, sb.b.top + 0.5, 0)), TAGS[tag], 14);
+  caption(`${tag} → ${TAG_NOTE[tag]}`, x, y - 30, "#" + TAGS[tag].toString(16).padStart(6, "0"));
+}
+
 // ---- 特寫方塊：照遊戲路線一步一步長 -------------------------------------------------
 const MOOD_NAME = { free: "流水", order: "齒輪", hot: "岩漿" };
 const W_SPOT = new THREE.Vector3(-1.45, 0, -1.75), R_HOME = new THREE.Vector3(-1.45, 0, -1.75), R_OUT = new THREE.Vector3(-0.35, 0, -1.75), R_JOB = new THREE.Vector3(2.05, 0, 1.75);
 function stageGemSlots() { const a = []; for (let f = 0; f < 4; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) a.push({ f, r, c, k: Math.random() }); return a.sort((x, y) => x.k - y.k); }
-function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
+function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
 function stageGem(tag) {
   const slot = sb.gems.shift(); if (!slot) return;
   const t = -S / 2 + 0.45 + slot.c * ((S - 0.9) / 6), y = BASE + 0.45 + slot.r * 0.6 + rand(-0.08, 0.08);
@@ -977,8 +1045,8 @@ function stageFlag(flag) {
   }
 }
 function stageChoose(opt, flag) {
-  for (const t of opt.tags) { sb.counts[t] = (sb.counts[t] || 0) + 1; stageGem(t); }
-  if (flag) stageFlag(flag);
+  opt.tags.forEach((t, i) => flyTag(t, i, (x, y) => absorbTag(t, x, y)));
+  if (flag) setTimeout(() => sb && stageFlag(flag), 1500 + opt.tags.length * 450);
 }
 function stageGrow(step = 0.07) { sb.scale = Math.min(1, sb.scale + step); sb.growTo = sb.scale; puff(stage, new THREE.Vector3(0, TOP_Y + 3, 0), 0xffffff, 10); }
 function stageMovesTick(dt, t) {
@@ -1140,8 +1208,8 @@ town.finishRoute = (profile) => {
   const reasons = profile.matchReasons || [profile.matchReason];
   $("mkWhy").replaceChildren(...reasons.map((r) => { const li = document.createElement("li"); li.textContent = r; return li; }));
   [...$("mkStages").children].forEach((li) => { li.classList.remove("now"); li.classList.add("done"); });
-  sb.p.flags = { ...sb.flags, [sb.p.identity]: true };
-  town.finish({ designer: profile.designer.id, hold: 9000 });
+  sb.p.flags = { ...sb.flags, [sb.p.identity]: true }; sb.p.tagCounts = { ...sb.counts };
+  town.finish({ designer: profile.designer.id, hold: EMBED_TV ? 6500 : 9000 });
 };
 // 這一輪沒玩完（主持人按結束、換場次）→ 收起特寫回到小島
 town.abort = () => { if (!busyWith) return; maker(false); switchTo("world", () => { sb && stage.remove(sb.root); sb = null; overview(); busyWith = null; }); };
@@ -1149,7 +1217,7 @@ town.abort = () => { if (!busyWith) return; maker(false); switchTo("world", () =
 town.instantFromGame = (game, profile, name) => {
   const flags = { [game.identity ? game.identity.id : "none"]: true };
   for (const st of game.steps) if (st.kind === "event" && st.answer !== null) { const look = (EVENT_LOOK[st.eventId] || {})[st.answer]; if (look) flags[look[0]] = true; }
-  return islandBuild({ focus: DIRECTION_LOOK[game.direction && game.direction.id] || "tech", culture: PHILOSOPHY_LOOK[game.philosophy && game.philosophy.id] || "free", floors: 2, name, designer: profile ? profile.designer.id : DESIGNERS[0].id, flags });
+  return islandBuild({ focus: DIRECTION_LOOK[game.direction && game.direction.id] || "tech", culture: PHILOSOPHY_LOOK[game.philosophy && game.philosophy.id] || "free", floors: 2, name, designer: profile ? profile.designer.id : DESIGNERS[0].id, flags, tagCounts: { ...game.tagCounts } });
 };
 window.town = town;
 
@@ -1188,13 +1256,15 @@ addEventListener("keydown", (e) => { if (e.key === "n" || e.key === "N") forceNi
 
 // ---- 畫面大小 -------------------------------------------------------------------
 const VIEW_H = 74, VIEW_W = 90;
+const EMBED_TV = window.parent !== window;
+if (EMBED_TV) document.body.classList.add("embed");
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   const a = innerWidth / innerHeight, v = Math.max(VIEW_H, VIEW_W / a);
   Object.assign(camera, { left: -v * a / 2, right: v * a / 2, top: v / 2, bottom: -v / 2 }); camera.updateProjectionMatrix();
   stageCam.aspect = a; stageCam.fov = a < 1 ? 40 : a < 1.5 ? 36 : 30;
   // 方塊往右（寬螢幕）或往下（直式螢幕）放，留位置給左邊的公司名稱
-  stageCam.setViewOffset(innerWidth, innerHeight, a < 1 ? 0 : -innerWidth * 0.16, a < 1 ? -innerHeight * 0.12 : 0, innerWidth, innerHeight);
+  stageCam.setViewOffset(innerWidth, innerHeight, EMBED_TV ? 0 : a < 1 ? 0 : -innerWidth * 0.16, EMBED_TV ? -innerHeight * 0.04 : a < 1 ? -innerHeight * 0.12 : 0, innerWidth, innerHeight);
   stageCam.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();

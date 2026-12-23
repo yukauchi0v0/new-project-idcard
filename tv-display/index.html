@@ -68,6 +68,13 @@
   .maker.route .mk-done{margin-top:.6em}
   .mk-why{list-style:none;font-size:clamp(11px,1.05vw,17px);font-weight:700;display:grid;gap:.3em}
   .mk-why li{background:#fff8ea;border-left:5px solid #d9486f;padding:.35em .6em;border-radius:8px}
+  .clock{display:none!important}
+  .mk-tags{display:none!important}
+  body.embed .maker{display:none!important}
+  body.embed .brand .s{display:none}
+  .flylayer{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+  .tagfly{position:absolute;left:0;top:0;padding:.35em .8em;border-radius:12px;color:#fff;font-weight:900;font-size:clamp(18px,2.2vw,30px);box-shadow:0 6px 0 rgba(0,0,0,.18);white-space:nowrap}
+  .tagcap{position:absolute;padding:.3em .8em;border-radius:999px;background:#fff8ea;border:3px solid;font-weight:900;font-size:clamp(14px,1.6vw,22px);white-space:nowrap;color:#1d2033}
   @media (max-aspect-ratio:1/1){.maker{top:5vh;transform:none;width:auto;right:4vw}.maker.on{transform:none}.mk-steps{grid-template-columns:repeat(3,1fr);gap:.5em}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -94,7 +101,7 @@
 </div>
 <div class="demo">示範：祖傳機器路線（空白鍵＝重跑一次）　N＝切換 17:00 閉展</div>
 <script src="../vendor/supabase.js"></script>
-<script type="module" src="world.js"></script>
-<script type="module" src="feed.js"></script>
+<script type="module" src="world.js?v=4"></script>
+<script type="module" src="feed.js?v=4"></script>
 </body>
 </html>
