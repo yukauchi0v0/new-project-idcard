@@ -1047,8 +1047,8 @@ function crowdReact(tags) {
     else if (w.state === "watch" && tags.includes(w.hate) && Math.random() < 0.7) later(() => { // 討厭 → 沒興趣離開
       w.state = "leave"; w.speed = 1.1; w.path = [w.g.position.clone().setY(0).setLength(8).setY(PLATE_Y)]; sayBubble(w, "bored", 2.2);
     });
-    else if (w.state === "watch" && Math.random() < 0.3) later(() => sayBubble(w, "huh", 1.4));
   }
+  if (EMBED_TV) return; // 大螢幕上：圍觀的人在左邊畫面，由外面的頁面處理
   // 圍觀的人少了就有新的人走過來看
   const watching = sb.crowd.filter((w) => w.state === "watch" || w.state === "arrive").length;
   for (let i = watching; i < 6; i++) setTimeout(() => addWatcher(true), 1800 + i * 500);
@@ -1077,11 +1077,24 @@ function crowdTick(dt, t) {
   }
 }
 
+// 大螢幕：左邊畫面有興趣的小人走過來 → 從右邊畫面的左側走進公司
+function enterFromLeft({ color, like, hate }) {
+  if (!sb) return;
+  const g = person(color || pick(CROWD_COLORS)); g.scale.setScalar(0.95);
+  const right = new THREE.Vector3(); stageCam.getWorldDirection(tmp); right.crossVectors(tmp, new THREE.Vector3(0, 1, 0)).normalize();
+  const start = right.clone().multiplyScalar(-9).setY(PLATE_Y), stand = right.clone().multiplyScalar(-3.6).setY(PLATE_Y);
+  g.position.copy(start); sb.root.add(g);
+  const w = { g, like, hate, state: "enter", path: [stand], speed: 2.2, bubble: null, bt: 0, ph: rand(0, 6) };
+  w.door = doorOf(stand); w.path.push(w.door);
+  sb.crowd.push(w); sayBubble(w, "love", 2.4);
+}
+addEventListener("message", (e) => { if (e.data && e.data.type === "town-enter") enterFromLeft(e.data); });
+
 // ---- 特寫方塊：照遊戲路線一步一步長 -------------------------------------------------
 const MOOD_NAME = { free: "流水", order: "齒輪", hot: "岩漿" };
 const W_SPOT = new THREE.Vector3(-1.45, 0, -1.75), R_HOME = new THREE.Vector3(-1.45, 0, -1.75), R_OUT = new THREE.Vector3(-0.35, 0, -1.75), R_JOB = new THREE.Vector3(2.05, 0, 1.75);
 function stageGemSlots() { const a = []; for (let f = 0; f < 4; f++) for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) a.push({ f, r, c, k: Math.random() }); return a.sort((x, y) => x.k - y.k); }
-function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.crowd = []; for (let i = 0; i < 7; i++) addWatcher(); sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
+function routeBegin() { sb.counts = Object.fromEntries(Object.keys(TAGS).map((k) => [k, 0])); sb.flags = {}; sb.looks = {}; sb.crowd = []; if (!EMBED_TV) for (let i = 0; i < 7; i++) addWatcher(); sb.gems = stageGemSlots(); sb.moves = []; sb.scale = 0.72; }
 function stageGem(tag) {
   const slot = sb.gems.shift(); if (!slot) return;
   const t = -S / 2 + 0.45 + slot.c * ((S - 0.9) / 6), y = BASE + 0.45 + slot.r * 0.6 + rand(-0.08, 0.08);
@@ -1129,7 +1142,10 @@ function stageFlag(flag) {
 }
 function stageChoose(opt, flag) {
   opt.tags.forEach((t, i) => flyTag(t, i, (x, y) => absorbTag(t, x, y)));
-  setTimeout(() => crowdReact(opt.tags), 1500 + opt.tags.length * 450);
+  setTimeout(() => {
+    crowdReact(opt.tags);
+    if (EMBED_TV) try { window.parent.postMessage({ type: "town-choice", tags: opt.tags }, "*"); } catch { /* 忽略 */ }
+  }, 1500 + opt.tags.length * 450);
   if (flag) setTimeout(() => sb && stageFlag(flag), 1500 + opt.tags.length * 450);
 }
 function stageGrow(step = 0.07) { sb.scale = Math.min(1, sb.scale + step); sb.growTo = sb.scale; puff(stage, new THREE.Vector3(0, TOP_Y + 3, 0), 0xffffff, 10); }
@@ -1336,7 +1352,7 @@ const LIVE = qs.has("live");
 let forceNight = false;
 function taipeiHM() { return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()); }
 function clockNight() { const [h, m] = taipeiHM().split(":").map(Number); const t = h + m / 60; return t >= 17 || t < 9 ? 1 : t >= 16.5 ? (t - 16.5) * 2 : 0; }
-addEventListener("keydown", (e) => { if (e.key === "n" || e.key === "N") forceNight = !forceNight; });
+// 時間／閉展天黑功能先關掉
 
 // ---- 畫面大小 -------------------------------------------------------------------
 const VIEW_H = 74, VIEW_W = 90;
@@ -1362,7 +1378,7 @@ function tick() {
   if (!cam.focus) cam.az += dt * 0.035;
   camera.position.copy(cam.target).add(camOffset(cam.az));
   camera.lookAt(cam.target); camera.zoom = cam.zoom; camera.updateProjectionMatrix();
-  const want = forceNight ? 1 : LIVE ? clockNight() : 0;
+  const want = 0; // 先不做時間變化
   night += (want - night) * Math.min(1, dt * 0.7);
   scene.background.copy(DAY_BG).lerp(NIGHT_BG, night);
   sun.intensity = 2.6 * (1 - night * 0.88); hemi.intensity = 1.6 * (1 - night * 0.72);
@@ -1435,4 +1451,11 @@ if (!qs.has("nodemo") && !LIVE_DATA) {
   if (CLASSIC) { setTimeout(mockOne, 2500); setInterval(mockOne, 30000); }
   else { setTimeout(() => playRoute(`第 ${++bossNo} 號老闆`), 2500); setInterval(() => playRoute(`第 ${++bossNo} 號老闆`), 75000 / SPEED); }
 }
-addEventListener("keydown", (e) => { if (e.code === "Space") CLASSIC ? mockOne() : playRoute(`第 ${++bossNo} 號老闆`); });
+addEventListener("keydown", (e) => {
+  if (EMBED_TV) { // 放在大螢幕裡：按鍵交給外面的頁面處理（空白鍵＝換下一位）
+    try { window.parent.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, code: e.code })); } catch { /* 忽略 */ }
+    if (e.code === "Space") e.preventDefault();
+    return;
+  }
+  if (e.code === "Space") CLASSIC ? mockOne() : playRoute(`第 ${++bossNo} 號老闆`);
+});

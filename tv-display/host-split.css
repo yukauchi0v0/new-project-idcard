@@ -154,4 +154,14 @@
   body.has-town #hostLobby .quiz-actions, body.has-town #hostEnd .quiz-actions { display: none; }
   body.has-town .host-auto { margin: 2.4vh 0 0; font-size: clamp(18px, 2.2vh, 26px); font-weight: 800; color: var(--blue, #0000ff); }
   body.has-town #hostEnd .host-auto { margin-top: auto; padding-top: 2vh; font-size: 15px; color: #6e6d6a; font-weight: 600; }
+
+  /* 左邊下方的圍觀小人 */
+  .host-crowd { position: fixed; left: 0; bottom: 0; height: 150px; pointer-events: none; overflow: hidden; z-index: 4; display: none; }
+  body.has-town.in-stage .host-crowd { display: block; }
+  body.has-town.in-stage #hostStage { padding-bottom: 170px; }
+  .lp { position: absolute; left: 0; bottom: 18px; width: 36px; height: 78px; }
+  .lp-b { position: absolute; left: 4px; bottom: 0; width: 28px; height: 44px; border-radius: 14px 14px 8px 8px; background: var(--c); border: 2px solid #0a0a0a; }
+  .lp-h { position: absolute; left: 5px; bottom: 44px; width: 26px; height: 26px; border-radius: 50%; background: #f6d6bd; border: 2px solid #0a0a0a; box-shadow: inset 0 9px 0 #3a2c2a; }
+  .lp-say { position: absolute; left: -6px; bottom: 82px; min-width: 48px; padding: 2px 8px; border: 2px solid #0a0a0a; border-radius: 14px; background: #fff; font-size: 22px; line-height: 1.2; text-align: center; opacity: 0; transition: opacity .2s; }
+  .lp-say.on { opacity: 1; }
 }
