@@ -506,6 +506,25 @@ function screenTex(kind = "free") {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter;
   return (screenTexCache[kind] = t);
 }
+// 木頭紋理（祖傳資產：老木頭基底）
+let woodTexCache = null;
+function woodTex() {
+  if (woodTexCache) return woodTexCache;
+  const c = document.createElement("canvas"); c.width = 128; c.height = 128; const x = c.getContext("2d");
+  const cols = ["#9c6b43", "#a8764c", "#8f6039", "#a3714a"];
+  for (let i = 0; i < 8; i++) { x.fillStyle = cols[i % 4]; x.fillRect(0, i * 16, 128, 16); x.fillStyle = "#6e4528"; x.fillRect(0, i * 16 + 14, 128, 2); x.fillRect((i * 37) % 128, i * 16, 2, 14); x.fillStyle = "#4a2f1c"; x.fillRect(((i * 37) % 128) + 5, i * 16 + 6, 3, 3); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1.2);
+  return (woodTexCache = t);
+}
+// 島上縮圖的螢幕：顯示這間公司最強的特質
+const tagScreenCache = {};
+function tagScreenTex(tag) {
+  if (tagScreenCache[tag]) return tagScreenCache[tag];
+  const c = document.createElement("canvas"); c.width = 256; c.height = 164;
+  drawTagScreen(c, tag, "#" + TAGS[tag].toString(16).padStart(6, "0"), "");
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (tagScreenCache[tag] = t);
+}
 function drawTagScreen(c, tag, color, note) {
   const x = c.getContext("2d"), W = c.width, H = c.height;
   x.fillStyle = color; x.fillRect(0, 0, W, H);
@@ -778,7 +797,17 @@ function islandBuild(p) {
     }
   }
   if (f.penguin) { const pp = penguinPile(); pp.position.set(-(b.w / 2 + 0.9), 0, b.doorZ + 2.0); pp.scale.setScalar(0.8); g.add(pp); ANIMS.push(pp.userData.anim); }
-  if (p.tagCounts) for (const t of TAG_ORDER) { const L = tagLook(t, p.tagCounts[t] || 0, b); g.add(L.g); ANIMS.push(...L.an); }
+  if (p.tagCounts) {
+    for (const t of TAG_ORDER) { const L = tagLook(t, p.tagCounts[t] || 0, b); g.add(L.g); ANIMS.push(...L.an); }
+    // 最強的特質決定外牆顏色和螢幕畫面 → 每個人做出來的公司在島上一眼就不一樣
+    const topTag = TAG_ORDER.reduce((a, t) => ((p.tagCounts[t] || 0) > (p.tagCounts[a] || 0) ? t : a), TAG_ORDER[0]);
+    if (p.tagCounts[topTag]) {
+      const tint = new THREE.Color(TAGS[topTag]).lerp(new THREE.Color(0xffffff), 0.45);
+      b.paint.forEach((m, k) => m.material.color.copy(tint).multiplyScalar(k % 2 ? 0.92 : 1));
+      if (b.screen) b.screen.material = { map: tagScreenTex(topTag) };
+    }
+  }
+  if (p.flags && p.flags.heritage) { const wb = mesh(new THREE.BoxGeometry(b.w + 0.9, 0.24, b.d + 0.9), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.9 }), 0, 0.1, 0); g.add(wb); } // 祖傳資產：老木頭平台
   const sc = plot.scale || 1.2; g.scale.setScalar(sc); g.userData.baseScale = sc;
   world.add(g);
   const lastRise = rising[rising.length - 1];
@@ -1195,6 +1224,8 @@ function stageSetup(kind, key) { // key＝組員資料的 id（tech / innovation
   } else if (kind === "identity") {
     sb.p.identity = key;
     if (key === "heritage") {
+      const wood = mesh(new THREE.BoxGeometry(S + 0.08, SOIL_H + 0.02, S + 0.08), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.9 }), 0, BASE + SOIL_H / 2, 0);
+      sb.root.add(wood); popIn(wood, 0.8); // 祖傳資產：方塊下面的基底變成老木頭
       const w = warehouse(); w.position.copy(W_SPOT); w.scale.setScalar(0.72); sb.top.add(w); popIn(w, 0.8); w.userData.baseScale = 0.72; sb.an.push(w.userData.anim); sb.wh = w;
       const r = robot(); r.position.copy(R_HOME); r.rotation.y = Math.PI / 2; r.scale.setScalar(0.85); r.visible = false; sb.top.add(r); sb.an.push(r.userData.anim); sb.robot = r;
     }

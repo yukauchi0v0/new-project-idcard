@@ -156,7 +156,8 @@
   body.has-town #hostEnd .host-auto { margin-top: auto; padding-top: 2vh; font-size: 15px; color: #6e6d6a; font-weight: 600; }
 
   /* 左邊下方的圍觀小人 */
-  .host-crowd { position: fixed; left: 0; bottom: 0; height: 150px; pointer-events: none; overflow: hidden; z-index: 4; display: none; }
+  .host-crowd { position: fixed; left: 0; bottom: 0; height: 150px; pointer-events: none; overflow: hidden; z-index: 0; display: none; }
+  body.has-town > .quiz-shell { position: relative; z-index: 1; } /* 小人走在選項後面 */
   body.has-town.in-stage .host-crowd { display: block; }
   body.has-town.in-stage #hostStage { padding-bottom: 170px; }
   .lp { position: absolute; left: 0; bottom: 18px; width: 36px; height: 78px; }
