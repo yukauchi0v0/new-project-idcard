@@ -82,18 +82,16 @@ export function renderFinalReport(container, profile) {
     node(
       "p",
       "game-report__designer-tag",
-      `${profile.designer.tag} · ${directionName(profile.designer.direction)}`
+      `擅長${(profile.designer.strong || [profile.designer.tag]).join("、")} · ${directionName(profile.designer.direction)}`
     )
   );
-  match.append(node("p", "game-report__reason", profile.matchReason));
+  if (profile.designer.intro) match.append(node("p", "game-report__line", `「${profile.designer.intro}」`));
+  match.append(node("p", "game-report__reason", "和你互相契合的設計師"));
 
   const mutual = node("dl", "game-report__info game-report__mutual");
-  addRow(mutual, "你的公司需要", profile.bottomTag.name);
-  addRow(
-    mutual,
-    "設計師正在找",
-    profile.designer.lookingFor || `需要「${profile.designer.tag}」的公司`
-  );
+  const reasons = profile.matchReasons || [profile.matchReason];
+  addRow(mutual, "你需要他", (reasons[0] || "").replace(/^你需要他：/, ""));
+  addRow(mutual, "他也需要你", (reasons[1] || "").replace(/^他也需要你：/, ""));
   match.append(mutual);
 
   match.append(node("p", "game-report__cta", "兩邊都選了對方，去掃設計師的 NFC 名片吧。"));

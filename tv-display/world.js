@@ -8,8 +8,10 @@
      目前用假資料示範；之後換成 Supabase 即時推送即可
    ========================================================================== */
 import * as THREE from "./vendor/three.module.min.js";
-import { DESIGNERS, matchByTags } from "./config.js";
-import { TAGS, DIRECTIONS, IDEAS, IDENTITIES, STAGES, EVENTS, DEMO } from "./route.js";
+import { DESIGNERS } from "./config.js";
+import { TAGS, DIRECTION_LOOK, PHILOSOPHY_LOOK, EVENT_LOOK } from "./route.js";
+import { buildGame, finalProfile } from "../js/game/engine.js";
+import { ACTIVE_ROUTE } from "../js/game/route.js";
 
 // ---- 設定（之後換成真的設計師與遊戲選項）--------------------------------------------
 
@@ -702,12 +704,14 @@ function islandBuild(p) {
   ANIMS.push(...b.anims, ...acc.userData.anims);
   const sp = signPost(p.name); sp.position.set(-(b.w / 2 + 0.9), 0, b.doorZ + 0.9); g.add(sp);
   const f = p.flags || {};
-  if (f.heir) {
+  if (f.heritage) {
     const w = warehouse(); w.position.set(-(b.w / 2 + 0.8), 0, -1.6); w.scale.setScalar(0.8); w.userData.want = f.machineOn ? 1 : 0; g.add(w); ANIMS.push(w.userData.anim);
     if (f.machineOn) {
       const r = robot(); r.scale.setScalar(0.8); r.userData.on = 1; ANIMS.push(r.userData.anim); g.add(r);
-      if (f.machineBoss) { const pd = podium(); pd.position.set(b.w / 2 + 0.7, 0, b.doorZ + 0.7); pd.scale.setScalar(0.8); g.add(pd); r.position.set(b.w / 2 + 0.7, 0.26, b.doorZ + 0.7); r.userData.tie.visible = true; r.userData.boss = 1; }
+      if (f.machineDept) { const at = f.machineAuto ? [b.w / 2 + 0.7, -0.4] : [b.w / 2 + 0.7, b.doorZ + 0.7]; const pd = podium("自動化部門"); pd.position.set(at[0], 0, at[1]); pd.scale.setScalar(0.8); g.add(pd); r.position.set(at[0], 0.26, at[1]); }
+      else if (f.machineBoss) { const pd = podium(); pd.position.set(b.w / 2 + 0.7, 0, b.doorZ + 0.7); pd.scale.setScalar(0.8); g.add(pd); r.position.set(b.w / 2 + 0.7, 0.26, b.doorZ + 0.7); r.userData.tie.visible = true; r.userData.boss = 1; }
       else if (f.machineHired) r.position.set(b.w / 2 + 0.7, 0, b.doorZ + 0.7);
+      else if (f.machineAuto) r.position.set(b.w / 2 + 0.7, 0, -0.4);
       else { r.position.set(-(b.w / 2) + 0.2, 0, -1.6); r.rotation.y = Math.PI / 2; }
     }
   }
@@ -914,11 +918,11 @@ function penguinPile() {
   g.userData.anim = (t) => { list[0].rotation.z = Math.sin(t * 4) * 0.15; list[2].rotation.z = Math.sin(t * 4 + 1) * 0.15; };
   return g;
 }
-function podium() {
-  const g = new THREE.Group();
-  g.add(box(0.95, 0.3, 0.85, 0xd9486f, 0, 0.15, 0));
-  g.add(box(0.99, 0.06, 0.89, 0xffd86b, 0, 0.31, 0));
-  const s = makeSign("主管", 0xffd86b, "#1d2033"); s.position.set(0, 2.05, 0); s.scale.set(1.1, 0.55, 1); g.add(s);
+function podium(label = "主管") {
+  const g = new THREE.Group(), auto = label !== "主管";
+  g.add(box(0.95, 0.3, 0.85, auto ? 0x4f78c9 : 0xd9486f, 0, 0.15, 0));
+  g.add(box(0.99, 0.06, 0.89, auto ? 0x7fe0ff : 0xffd86b, 0, 0.31, 0));
+  const s = makeSign(label, auto ? 0x7fe0ff : 0xffd86b, "#1d2033"); s.position.set(0, 2.05, 0); s.scale.set(auto ? 2 : 1.1, 0.55, 1); g.add(s);
   return g;
 }
 
@@ -936,20 +940,20 @@ function stageGem(tag) {
   puff(stage, g.position.clone(), TAGS[tag], 6);
 }
 function moveTo(obj, pts, speed = 1.1) { sb.moves.push({ obj, pts: pts.map((p) => p.clone()), speed }); }
-function stageSetup(kind, key) {
+function stageSetup(kind, key) { // key＝組員資料的 id（tech / innovation / heritage …）
   if (kind === "direction") {
-    sb.p.direction = key; sb.p.focus = DIRECTIONS[key].focus; sb.p.floors = 2;
+    sb.p.direction = key; sb.p.focus = DIRECTION_LOOK[key] || "tech"; sb.p.floors = 2;
     sb.b = body(FOCUS[sb.p.focus].shape, 2); sb.bw = new THREE.Group(); sb.bw.add(sb.b.group); sb.bw.scale.setScalar(sb.scale); sb.top.add(sb.bw); popIn(sb.bw, 0.9); sb.bw.userData.baseScale = sb.scale; sb.an.push(...sb.b.anims);
     puff(stage, new THREE.Vector3(0, TOP_Y + 0.5, 0));
   } else if (kind === "idea" && sb.b) {
-    sb.p.idea = key; sb.p.culture = IDEAS[key].culture; const cu = CULTURE[sb.p.culture];
+    sb.p.idea = key; sb.p.culture = PHILOSOPHY_LOOK[key] || "free"; const cu = CULTURE[sb.p.culture];
     sb.b.paint.forEach((m, k) => tweenColor(m.material, k % 2 ? cu.wall2 : cu.wall));
     const roof = roofFor(sb.b, cu); sb.bw.add(roof); popIn(roof, 0.8);
     const L = MOOD_LAYER[sb.p.culture](); L.g.position.y = MID_Y; L.g.scale.y = 0.001; sb.root.add(L.g); sb.an.push(...L.an);
     sb.fill = { g: L.g, t: 0 };
   } else if (kind === "identity") {
     sb.p.identity = key;
-    if (key === "heir") {
+    if (key === "heritage") {
       const w = warehouse(); w.position.copy(W_SPOT); w.scale.setScalar(0.85); sb.top.add(w); popIn(w, 0.8); w.userData.baseScale = 0.85; sb.an.push(w.userData.anim); sb.wh = w;
       const r = robot(); r.position.copy(R_HOME); r.rotation.y = Math.PI / 2; r.scale.setScalar(0.85); r.visible = false; sb.top.add(r); sb.an.push(r.userData.anim); sb.robot = r;
     }
@@ -965,12 +969,18 @@ function stageFlag(flag) {
     sb.robot.position.y = 0.33; sb.robot.userData.tie.visible = true; sb.robot.userData.boss = 1; sb.robot.rotation.y = 0.5;
     puff(stage, new THREE.Vector3(R_JOB.x, TOP_Y + 1.6, R_JOB.z), 0xffd86b, 16);
   }
+  if (flag === "machineAuto" && sb.robot) { moveTo(sb.robot, [new THREE.Vector3(2.05, 0, -1.75), new THREE.Vector3(2.05, 0, -0.2)]); sb.robot.userData.auto = 1; puff(stage, new THREE.Vector3(2.05, TOP_Y + 1, -0.2), 0x7fe0ff, 12); }
+  if (flag === "machineDept" && sb.robot) {
+    const pd = podium("自動化部門"); const at = sb.flags.machineAuto ? new THREE.Vector3(2.05, 0, -0.2) : R_JOB;
+    pd.position.copy(at); sb.top.add(pd); popIn(pd, 0.7); sb.robot.position.set(at.x, 0.33, at.z); sb.robot.rotation.y = 0.5;
+    puff(stage, new THREE.Vector3(at.x, TOP_Y + 1.6, at.z), 0x7fe0ff, 16);
+  }
 }
-function stageChoose(ev, opt) {
-  for (const t of opt.tags) { sb.counts[t]++; stageGem(t); }
-  if (opt.flag) stageFlag(opt.flag);
+function stageChoose(opt, flag) {
+  for (const t of opt.tags) { sb.counts[t] = (sb.counts[t] || 0) + 1; stageGem(t); }
+  if (flag) stageFlag(flag);
 }
-function stageGrow() { sb.scale = Math.min(1, sb.scale + 0.07); sb.growTo = sb.scale; puff(stage, new THREE.Vector3(0, TOP_Y + 3, 0), 0xffffff, 10); }
+function stageGrow(step = 0.07) { sb.scale = Math.min(1, sb.scale + step); sb.growTo = sb.scale; puff(stage, new THREE.Vector3(0, TOP_Y + 3, 0), 0xffffff, 10); }
 function stageMovesTick(dt, t) {
   if (sb.growTo && sb.bw) { const s = sb.bw.scale.x; sb.bw.scale.setScalar(s + (sb.growTo - s) * Math.min(1, dt * 3)); }
   for (let i = sb.moves.length - 1; i >= 0; i--) {
@@ -997,27 +1007,26 @@ function hidePin() { $("pin").classList.remove("on"); pinState.obj = null; }
 // 開公司時，左邊的大字面板
 const STEP_NAMES = ["公司最重視", "工作氛圍", "辦公室配備"];
 function maker(show) { $("maker").classList.toggle("on", !!show); document.body.classList.toggle("making", !!show); }
-function makerFill(boss, name, labels = STEP_NAMES) {
+function makerFill(boss, name, labels = STEP_NAMES, stages = []) {
   $("mkBoss").textContent = boss + " 正在開公司"; $("mkName").textContent = name;
   $("mkSteps").replaceChildren(...labels.map((n) => { const li = document.createElement("li"); const k = document.createElement("span"); k.textContent = n; const v = document.createElement("b"); v.textContent = "選擇中…"; li.append(k, v); return li; }));
   $("mkDone").textContent = ""; $("mkWhy").replaceChildren();
   const route = labels !== STEP_NAMES; $("maker").classList.toggle("route", route);
   if (route) {
-    $("mkStages").replaceChildren(...STAGES.map((n, i) => { const li = document.createElement("li"); li.textContent = `${i + 1} ${n}`; return li; }));
+    $("mkStages").replaceChildren(...stages.map((n, i) => { const li = document.createElement("li"); li.textContent = n || String(i + 1); return li; }));
     $("mkEvent").classList.remove("on");
     $("mkTags").replaceChildren(...Object.keys(TAGS).map((k) => { const li = document.createElement("li"); li.dataset.tag = k; li.style.setProperty("--c", "#" + TAGS[k].toString(16).padStart(6, "0")); li.innerHTML = `<span></span><i><em></em></i><b>0</b>`; li.firstChild.textContent = k; return li; }));
   }
 }
 function makerStep(i, text) { const li = $("mkSteps").children[i]; if (!li) return; li.classList.add("done"); li.querySelector("b").textContent = text; }
-const FLAG_NOTE = { penguin: "企鵝周邊出現在公司旁邊", machineOn: "倉庫的門打開，老機器動起來了", machineHired: "老機器走出倉庫，成為正式員工", machineBoss: "老機器戴上領帶，升上主管" };
-function makerEvent(ev, opt, counts) {
-  [...$("mkStages").children].forEach((li, i) => { li.classList.toggle("now", i === ev.stage); li.classList.toggle("done", i < ev.stage); });
+function makerEvent(ev, opt, counts, pos, note) {
+  [...$("mkStages").children].forEach((li, i) => { li.classList.toggle("now", i === pos); li.classList.toggle("done", i < pos); });
   const box = $("mkEvent"); box.classList.remove("on"); void box.offsetWidth; box.classList.add("on");
-  $("mkEvTitle").textContent = `事件 ${ev.id}｜${ev.title}`;
+  $("mkEvTitle").textContent = `${ev.number || "事件"}｜${ev.title}`;
   $("mkEvPick").textContent = "→ " + opt.text;
   $("mkEvTags").replaceChildren(...opt.tags.map((t) => { const s = document.createElement("span"); s.textContent = "+" + t; s.style.background = "#" + TAGS[t].toString(16).padStart(6, "0"); return s; }));
-  $("mkEvNote").textContent = opt.flag ? "✦ " + FLAG_NOTE[opt.flag] : "";
-  const max = Math.max(6, ...Object.values(counts));
+  $("mkEvNote").textContent = note ? "✦ " + note : "";
+  const max = Math.max(4, ...Object.values(counts));
   for (const li of $("mkTags").children) { const n = counts[li.dataset.tag]; li.querySelector("em").style.width = (n / max * 100) + "%"; li.querySelector("b").textContent = n; li.classList.toggle("bump", opt.tags.includes(li.dataset.tag)); }
 }
 let hiIdx = 0, hiTimer = null;
@@ -1103,54 +1112,68 @@ const town = {
 town.instant = (p) => islandBuild(p);           // 已經玩完的人，直接蓋好
 town.busy = () => Boolean(busyWith);
 town.zoneOf = (focus) => (FOCUS[focus] || FOCUS.tech).zone;
-// ---- 遊戲路線 API（照組員的企劃：開場三選 → 四個階段的事件 → 雙向媒合）----------------
-town.setup = (kind, key) => {
-  stageSetup(kind, key);
-  if (kind === "direction") makerStep(0, `${DIRECTIONS[key].label} → ${SHAPE_LABEL[FOCUS[DIRECTIONS[key].focus].shape]}`);
-  if (kind === "idea") makerStep(1, `${IDEAS[key].label} → ${MOOD_NAME[IDEAS[key].culture]}`);
-  if (kind === "identity") makerStep(2, IDENTITIES[key] ? IDENTITIES[key].label : key);
+// ---- 遊戲路線 API：直接吃組員 js/game/engine.js 算出來的步驟 --------------------------
+// town.startRoute({boss, name, stages})  stages＝左邊進度點的文字
+// town.setup(kind, item)                 kind：direction / philosophy / identity，item＝組員資料（有 id、name）
+// town.choose(step, choice)              step＝engine 的事件步驟，choice＝選了第幾個
+// town.finishRoute(profile)              profile＝engine 的 finalProfile（設計師與雙向理由）
+town.startRoute = ({ boss, name, stages = [] }) => {
+  busyWith = boss; hidePin();
+  switchTo("stage", () => { stageStart(boss, name); routeBegin(); sb.nEvents = stages.length || 6; makerFill(boss, name, ["創業方向", "核心理念", "初始身分"], stages); maker(true); });
 };
-town.choose = (eventId, optIndex) => {
-  const ev = EVENTS.find((e) => e.id === eventId), opt = ev && ev.options[optIndex];
-  if (!opt || !sb) return;
-  if (sb.lastStage !== undefined && ev.stage !== sb.lastStage) stageGrow(); // 進入下一個階段，公司長大一點
-  sb.lastStage = ev.stage;
-  stageChoose(ev, opt); makerEvent(ev, opt, sb.counts);
+town.setup = (kind, item) => {
+  if (!sb || !item) return;
+  if (kind === "direction") { stageSetup("direction", item.id); makerStep(0, `${item.name} → ${SHAPE_LABEL[FOCUS[sb.p.focus].shape]}`); }
+  if (kind === "philosophy") { stageSetup("idea", item.id); makerStep(1, `${item.name} → ${MOOD_NAME[sb.p.culture]}`); }
+  if (kind === "identity") { stageSetup("identity", item.id); makerStep(2, item.name); }
 };
-town.finishRoute = () => {
-  if (!sb) return;
-  stageGrow();
-  const m = matchByTags(sb.counts);
-  $("mkWhy").replaceChildren(...m.reasons.map((r) => { const li = document.createElement("li"); li.textContent = r; return li; }));
+town.choose = (step, choice) => {
+  const opt = step && step.options[choice];
+  if (!opt || !sb || !sb.b) return;
+  const look = (EVENT_LOOK[step.eventId] || {})[choice] || [];
+  sb.pos = (sb.pos ?? -1) + 1;
+  if (sb.pos > 0) stageGrow(0.28 / Math.max(1, sb.nEvents - 1)); // 每過一關，公司長大一點
+  stageChoose(opt, look[0]); makerEvent(step, opt, sb.counts, sb.pos, look[1]);
+};
+town.finishRoute = (profile) => {
+  if (!sb || !profile) return;
+  const reasons = profile.matchReasons || [profile.matchReason];
+  $("mkWhy").replaceChildren(...reasons.map((r) => { const li = document.createElement("li"); li.textContent = r; return li; }));
   [...$("mkStages").children].forEach((li) => { li.classList.remove("now"); li.classList.add("done"); });
   sb.p.flags = { ...sb.flags, [sb.p.identity]: true };
-  town.finish({ designer: m.designer, hold: 8000 });
+  town.finish({ designer: profile.designer.id, hold: 9000 });
 };
-town.startRoute = ({ boss, name }) => {
-  busyWith = boss; hidePin();
-  switchTo("stage", () => { stageStart(boss, name); routeBegin(); makerFill(boss, name, ["創業方向", "核心理念", "初始身分"]); maker(true); });
+// 這一輪沒玩完（主持人按結束、換場次）→ 收起特寫回到小島
+town.abort = () => { if (!busyWith) return; maker(false); switchTo("world", () => { sb && stage.remove(sb.root); sb = null; overview(); busyWith = null; }); };
+// 已經玩完的公司直接蓋在島上（不播動畫）
+town.instantFromGame = (game, profile, name) => {
+  const flags = { [game.identity ? game.identity.id : "none"]: true };
+  for (const st of game.steps) if (st.kind === "event" && st.answer !== null) { const look = (EVENT_LOOK[st.eventId] || {})[st.answer]; if (look) flags[look[0]] = true; }
+  return islandBuild({ focus: DIRECTION_LOOK[game.direction && game.direction.id] || "tech", culture: PHILOSOPHY_LOOK[game.philosophy && game.philosophy.id] || "free", floors: 2, name, designer: profile ? profile.designer.id : DESIGNERS[0].id, flags });
 };
 window.town = town;
 
-// 示範：照 DEMO 的選擇把整條「祖傳機器」路線跑一次
+// 示範：用組員的引擎，隨機選「可以選的」選項，把整條路線跑一次
 const SPEED = Number(new URLSearchParams(location.search).get("speed")) || 1;
-function playRoute(r = DEMO, boss = "第 1 號老闆") {
+const DEMO_NAMES = ["百年老鋪科技", "阿嬤的機器人工坊", "倉庫裡的研究所", "星期二不開機公司", "祖傳齒輪實驗室"];
+function playRoute(boss = "示範老闆") {
   if (busyWith) return;
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms / SPEED));
+  const name = pick(DEMO_NAMES), answers = {};
   (async () => {
-    town.startRoute({ boss, name: r.name });
-    await wait(2200); town.setup("direction", r.direction);
-    await wait(2600); town.setup("idea", r.idea);
-    await wait(2600); town.setup("identity", r.identity);
-    const flags = {};
-    for (const ev of EVENTS) {
-      if (ev.needs && !flags[ev.needs]) continue;
-      const k = r.picks[ev.id] ?? 0, opt = ev.options[k];
-      const nextStage = sb.lastStage !== undefined && ev.stage !== sb.lastStage;
-      await wait(nextStage ? 3600 : 2500); town.choose(ev.id, k);
-      if (opt.flag) flags[opt.flag] = true;
+    let game = buildGame("demo", "demo", answers);
+    const evSteps = () => game.steps.filter((st) => st.kind === "event");
+    town.startRoute({ boss, name, stages: evSteps().map((_, i) => String(i + 1)) });
+    await wait(2200); town.setup("direction", game.direction);
+    await wait(2600); town.setup("philosophy", game.philosophy);
+    await wait(2600); town.setup("identity", game.identity);
+    for (let i = 0; ; i++) {
+      const st = evSteps().find((x) => x.answer === null); if (!st) break;
+      const allowed = st.allowed && st.allowed.length ? st.allowed : st.options.map((_, k) => k);
+      const c = pick(allowed); answers[st.index] = c; game = buildGame("demo", "demo", answers);
+      await wait(2700); town.choose(game.steps[st.index], c);
     }
-    await wait(3000); town.finishRoute();
+    await wait(3000); town.finishRoute(finalProfile("demo", "demo", answers, name));
   })();
 }
 town.playRoute = playRoute;
@@ -1246,13 +1269,15 @@ function mockOne() {
   setTimeout(() => town.step(2, { item: c.item }), gap * 3);
   setTimeout(() => town.finish({ designer: c.designer }), gap * 4);
 }
-const LIVE_DATA = qs.has("session") || qs.has("live"); // 接上真的活動資料時（見 feed.js），不用假資料
+const EMBED = window.parent !== window; // 放在 quiz-host.html 右半邊時
+const LIVE_DATA = qs.has("session") || qs.has("s") || qs.has("live") || EMBED; // 接上真的活動資料時（見 feed.js），不用假資料
+if (LIVE_DATA) document.querySelector(".demo").style.display = "none";
 // 示範模式：一開始每種外型先蓋一間，小鎮不會空蕩蕩
 if (!LIVE_DATA) { for (const f of Object.keys(FOCUS)) { const c = rndCo(); c.focus = f; islandBuild(c); } for (let i = 0; i < 5; i++) islandBuild(rndCo()); }
 highlightNext();
 const CLASSIC = qs.has("classic"); // ?classic：舊版三步驟示範
 if (!qs.has("nodemo") && !LIVE_DATA) {
   if (CLASSIC) { setTimeout(mockOne, 2500); setInterval(mockOne, 30000); }
-  else { setTimeout(() => playRoute(DEMO, `第 ${++bossNo} 號老闆`), 2500); setInterval(() => playRoute(DEMO, `第 ${++bossNo} 號老闆`), 90000 / SPEED); }
+  else { setTimeout(() => playRoute(`第 ${++bossNo} 號老闆`), 2500); setInterval(() => playRoute(`第 ${++bossNo} 號老闆`), 75000 / SPEED); }
 }
-addEventListener("keydown", (e) => { if (e.code === "Space") CLASSIC ? mockOne() : playRoute(DEMO, `第 ${++bossNo} 號老闆`); });
+addEventListener("keydown", (e) => { if (e.code === "Space") CLASSIC ? mockOne() : playRoute(`第 ${++bossNo} 號老闆`); });

@@ -368,10 +368,34 @@ export function finalProfile(sessionId, playerId, answers, playerName = "", rout
   let bottomTag = sortedAsc[0];
   if (bottomTag.name === topTag.name) bottomTag = sortedAsc[sortedAsc.length - 1];
 
-  const designer =
-    DESIGNERS.find((item) => item.tag === bottomTag.name) || DESIGNERS[0];
+  // 雙向媒合：設計師補得了公司的缺（你需要他），公司也剛好是設計師想找的老闆（他也需要你）
+  const counts = game.tagCounts;
+  const maxCount = Math.max(...Object.values(counts));
+  let best = null;
+  for (const item of DESIGNERS) {
+    const strong = item.strong || [item.tag];
+    const need = strong.reduce((sum, tag) => sum + (maxCount - (counts[tag] || 0)), 0);
+    const want = item.wants ? (counts[item.wants] || 0) * 0.8 : 0;
+    if (!best || need + want > best.score) best = { item, score: need + want };
+  }
+  const designer = best.item;
+  const strong = designer.strong || [designer.tag];
+  const gapTag = [...strong].sort((a, b) => (counts[a] || 0) - (counts[b] || 0))[0];
   const lookingFor = designer.lookingFor || `需要「${designer.tag}」的公司`;
-  let matchReason = `你的公司最缺「${bottomTag.name}」，而 ${designer.name} 正在找${lookingFor}——兩邊都選了對方。`;
+  // 「因為你選了…」：挑出帶有設計師想找的特質的選擇
+  const becauseYouChose = game.steps
+    .filter((step) => step.kind === "event" && step.answer !== null)
+    .map((step) => step.options[step.answer])
+    .filter((option) => designer.wants && option.tags.includes(designer.wants))
+    .map((option) => option.text)
+    .slice(0, 3);
+  const matchReasons = [
+    `你需要他：你的公司最少選「${gapTag}」（${counts[gapTag] || 0} 次），${designer.name} 最擅長${strong.join("、")}。`,
+    becauseYouChose.length
+      ? `他也需要你：${designer.name} 想找${lookingFor}，因為你選了${becauseYouChose.map((text) => `「${text}」`).join("、")}。`
+      : `他也需要你：${designer.name} 想找${lookingFor}。`
+  ];
+  let matchReason = `${matchReasons.join("")}兩邊都選了對方。`;
   if (game.direction && designer.direction === game.direction.id) {
     matchReason += `他／她也熟悉你選的「${game.direction.name}」領域。`;
   }
@@ -406,6 +430,8 @@ export function finalProfile(sessionId, playerId, answers, playerName = "", rout
     need: bottomTag.need,
     designer: { ...designer },
     matchReason,
+    matchReasons,
+    becauseYouChose,
     importantEvents
   };
 }

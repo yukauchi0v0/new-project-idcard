@@ -17,11 +17,12 @@ export const ROUTES = {
     identity: "heritage", // 祖傳資產
     // 每題保留 2 個選項（allowed），其餘反黑
     events: [
-      { id: "e1", allowed: [0, 1] }, // 開業第一天：買設備 / 打廣告
+      // 開放哪兩個選項是算過的：64 種玩法六位設計師都配得到（最多 15 次、最少 5 次）
+      { id: "e1", allowed: [0, 3] }, // 開業第一天：買設備 / 全部存起來
       { id: "e3", allowed: [2, 3] }, // 星期三咖啡：試喝 / 做成行銷
-      { id: "special-heritage", allowed: [2, 3] }, // 倉庫機器：啟動 / 改造成新產品
+      { id: "special-heritage", allowed: [1, 2] }, // 倉庫機器：研究機器與紙條 / 啟動
       { id: "11-E", allowed: [0, 2] }, // 機器求職信：聘用 / 改造成自動化
-      { id: "e13", allowed: [2, 3] }, // 收購邀請：合作 / 拒絕
+      { id: "e13", allowed: [1, 2] }, // 收購邀請：研究條件 / 提出合作
       { id: "14-D", allowed: [0, 2] } // 機器要求升職：部門主管 / 自動化部門
     ]
   }
